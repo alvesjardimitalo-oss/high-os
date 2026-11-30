@@ -161,7 +161,7 @@ export function faccoes({ el, estado, params }) {
     $('#cartoes', el).innerHTML = agruparFaccoes(lista, SEGMENTOS).map(({ segmento, faccoes }) =>
       `<details class="fac-segmento fac-arvore ${classeSeg(segmento)}" data-segmento="${esc(segmento)}" ${(t || filtroFac.segmento || segmentosAbertos.get(segmento) !== false) ? 'open' : ''}><summary class="segmento-raiz"><span class="segmento-ilustracao">${iconeSegmento(segmento)}</span><span class="segmento-titulo"><strong>${esc(segmento)}</strong><small>${faccoes.length} groups · ${faccoes.filter(f => f.assumido).length} ocupados</small></span><span class="segmento-seta" aria-hidden="true">⌄</span></summary><div class="segmento-ramos"><div class="cartoes">${faccoes.map(card).join('')}</div></div></details>`
     ).join('') || '<div class="painel vazio">Nenhum group com esses filtros.</div>';
-    $('.fac-arvore', el).forEach(sec => sec.ontoggle = () => { if (sec.isConnected) segmentosAbertos.set(sec.dataset.segmento, sec.open); });
+    el.querySelectorAll('.fac-arvore').forEach(sec => sec.ontoggle = () => { if (sec.isConnected) segmentosAbertos.set(sec.dataset.segmento, sec.open); });
     $('#contagem', el).textContent = `${lista.length} de ${b.faccoes.length}`;
   };
   el.innerHTML = cab('Organizações', 'Facções e groups', 'Clique no segmento para expandir ou recolher. Selecione um group para abrir o perfil da facção.') + `
