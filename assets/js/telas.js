@@ -5,6 +5,7 @@ import * as nuvem from './nuvem.js';
 import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js';
 import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js';
 import { avisoBase } from './app.js';
+import { acompanharMetricas } from './metricas-sync.js';
 import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento } from './base.js';
 
 const semDados = (el) => {
@@ -457,12 +458,46 @@ const setaPos = (o) => {
   return d === 0 ? '<span class="fraco">=</span>' : `<span class="${d > 0 ? 'ok-txt' : 'erro-txt'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</span>`;
 };
 
-export async function metricas({ el, estado }) {
+export async function metricas(ctx) {
+  const { el, aoSair } = ctx;
+  const sync = acompanharMetricas({
+    ler: () => nuvem.lerMetricas(),
+    visivel: () => !document.hidden,
+    desenhar: async (atual, ativo) => {
+      const conteudo = document.createElement('div');
+      await desenharMetricas({ ...ctx, el: conteudo, atual });
+      if (ativo()) el.replaceChildren(conteudo);
+    },
+    aoErro: (e) => {
+      let aviso = el.querySelector('[data-sync-erro]');
+      if (!aviso) {
+        aviso = document.createElement('div');
+        aviso.dataset.syncErro = '';
+        aviso.className = 'aviso erro';
+        el.prepend(aviso);
+      }
+      aviso.textContent = 'Falha ao atualizar as métricas: ' + (e.message || e) + '. Tentaremos novamente em até um minuto.';
+    },
+  });
+  const foco = () => sync.atualizar();
+  const clique = (e) => { if (e.target.closest('[data-atualizar-metricas]')) sync.atualizar(true); };
+  el.addEventListener('click', clique);
+  document.addEventListener('visibilitychange', foco);
+  window.addEventListener('focus', foco);
+  aoSair(() => {
+    sync.parar();
+    el.removeEventListener('click', clique);
+    document.removeEventListener('visibilitychange', foco);
+    window.removeEventListener('focus', foco);
+  });
+  el.innerHTML = '<div class="painel vazio">Carregando métricas…</div>';
+  await sync.atualizar(true);
+}
+
+async function desenharMetricas({ el, estado, atual }) {
   const titulo = (txt = '') => cab('Relatório semanal · metricas.highrp.net', 'Métricas', txt || 'Presença das organizações do Ilegal, semana a semana.');
   el.innerHTML = titulo() + '<div class="painel vazio">Carregando métricas…</div>';
-  let atual, dias, semanas;
-  try { [atual, dias, semanas] = await Promise.all([nuvem.lerMetricas(), nuvem.diasMetricas(60), nuvem.semanasMetricas()]); }
-  catch (e) { el.innerHTML = titulo() + `<div class="painel vazio">Não consegui ler as métricas: ${esc(e.message)}</div>`; return; }
+  const [dias, semanas] = await Promise.all([nuvem.diasMetricas(60), nuvem.semanasMetricas()]);
   if (!semanas.length) {
     el.innerHTML = titulo() + '<div class="painel vazio"><h2 style="margin-bottom:8px">Aguardando o coletor</h2>Nenhuma semana gravada ainda. No computador do administrador, use o atalho <b>High OS - Coletar métricas agora</b>.</div>';
     return;
@@ -611,7 +646,7 @@ export async function metricas({ el, estado }) {
     const sel = $('#met-sel-dia', el); if (sel) sel.onchange = (e) => { estMet.dia = e.target.value; desenhar(); };
   };
 
-  el.innerHTML = cab('Relatório semanal · metricas.highrp.net', 'Métricas', `Última leitura: ${lido ? lido.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'} · semanas de segunda a domingo.`, '<button class="btn sec" id="met-csv">Baixar CSV</button><button class="btn sec" id="met-imprimir">Imprimir</button>') + avisoColetor + `
+  el.innerHTML = cab('Relatório semanal · metricas.highrp.net', 'Métricas', `Última leitura: ${lido ? lido.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'} · semanas de segunda a domingo.`, '<button class="btn sec" data-atualizar-metricas title="Reler os dados já coletados no Firebase">Atualizar dados</button><button class="btn sec" id="met-csv">Baixar CSV</button><button class="btn sec" id="met-imprimir">Imprimir</button>') + avisoColetor + `
     <div class="filtros">
       <div class="pilulas" id="met-abas">${[['semana', 'Relatório da semana'], ['acomp', 'Acompanhamento semanal'], ['dia', 'Presença por dia']].map(([v, r]) => `<button data-aba="${v}" class="${estMet.aba === v ? 'ativo' : ''}">${r}</button>`).join('')}</div>
       <div class="pilulas" id="met-semanas">${[...semanas].reverse().map((s) => `<button data-sem="${s.de}" class="${estMet.semana === s.de ? 'ativo' : ''}">${rotuloSemana(s)}${s.parcial ? ' · atual' : s.inicioAcompanhamento ? ' · início' : ''}</button>`).join('')}</div>
