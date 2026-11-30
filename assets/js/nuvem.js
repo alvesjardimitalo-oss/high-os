@@ -103,7 +103,7 @@ export function ouvirBase(cb, aoErro = () => {}) {
   const paradas = [
     onSnapshot(refMeta(), (s) => { meta = s.exists() ? s.data() : null; prontos.add('meta'); emitir(); }, aoErro),
     ...CHAVES_ABAS.map((k) => onSnapshot(colAba(k), (s) => {
-      linhas[k] = s.docs.map((d) => ({ id: d.id, ordem: Number(d.data().ordem) || 0, valores: d.data().valores || {} }));
+      linhas[k] = s.docs.map((d) => ({ id: d.id, ordem: Number(d.data().ordem) || 0, valores: d.data().valores || {}, logoOrg: d.data().logoOrg || null }));
       prontos.add(k); emitir();
     }, aoErro)),
   ];
@@ -160,7 +160,7 @@ export async function importarDaPlanilha() {
     const novos = new Set(abas[k].linhas.map((l) => l.id));
     const atuais = await getDocs(colAba(k));
     atuais.docs.filter((d) => !novos.has(d.id)).forEach((d) => ops.push((b) => b.delete(d.ref)));
-    abas[k].linhas.forEach((l) => ops.push((b) => b.set(doc(colAba(k), l.id), { ordem: l.ordem, valores: l.valores, atualizadoEm: serverTimestamp(), atualizadoPor: eu() })));
+    abas[k].linhas.forEach((l) => ops.push((b) => b.set(doc(colAba(k), l.id), { ordem: l.ordem, valores: l.valores, atualizadoEm: serverTimestamp(), atualizadoPor: eu() }, { mergeFields: ['ordem', 'valores', 'atualizadoEm', 'atualizadoPor'] })));
   }
   for (let i = 0; i < ops.length; i += 400) { const b = writeBatch(db); ops.slice(i, i + 400).forEach((f) => f(b)); await b.commit(); }
   await setDoc(refMeta(), { cabecalhos: Object.fromEntries(CHAVES_ABAS.map((k) => [k, abas[k].cabecalho])), importadoEm: serverTimestamp(), importadoPor: eu() }, { merge: true });
@@ -305,4 +305,11 @@ export async function gravarZona(zona, baseRev, excluir) {
     updatedAtText: agora, updatedBy: email, deleted: !!excluir, deletedAtText: excluir ? agora : '', deletedBy: excluir ? email : '',
   });
   return { ok: true, id, rev: remoto + 1, deleted: !!excluir, updatedAtText: agora, updatedBy: email };
+}
+
+/** Foto compacta no cadastro já carregado: nenhuma consulta extra para exibir. */
+export async function salvarLogoOrg(id, faccao, imagem) {
+  await setDoc(doc(colAba('cadastro'), id), {
+    logoOrg: { faccao, imagem }, atualizadoEm: serverTimestamp(), atualizadoPor: eu(),
+  }, { merge: true });
 }

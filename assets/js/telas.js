@@ -5,6 +5,7 @@ import * as nuvem from './nuvem.js';
 import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js';
 import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js';
 import { avisoBase } from './app.js';
+import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js';
 import { acompanharMetricas } from './metricas-sync.js';
 import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento } from './base.js';
 
@@ -150,11 +151,14 @@ export function faccoes({ el, estado, params }) {
       (!filtroFac.segmento || f.segmento === filtroFac.segmento)
       && (!filtroFac.situacao || (filtroFac.situacao === 'livre' ? !f.assumido : filtroFac.situacao === 'pendente' ? f.assumido && !f.completo : f.assumido))
       && (!t || norm([f.group, f.faccao, f.qg, f.lider].join(' ')).includes(t)));
-    $('#cartoes', el).innerHTML = lista.map((f) => `<a class="fac ${classeSeg(f.segmento)} ${f.assumido ? '' : 'livre'}" href="#/faccao/${encodeURIComponent(f.group)}">
-      <div class="topo-fac"><span class="grp">${esc(f.group)}</span>${seloSituacao(f)}</div>
+    const card = (f) => `<a class="fac ${classeSeg(f.segmento)} ${f.assumido ? '' : 'livre'}" href="#/faccao/${encodeURIComponent(f.group)}">
+      <div class="topo-fac"><img class="fac-logo" src="${esc(logoDaFaccao(linhaDe(estado, 'cadastro', f.group), f.faccao))}" alt="Logo ${esc(f.faccao || 'High')}" loading="lazy"><span class="grp">${esc(f.group)}</span>${seloSituacao(f)}</div>
       <div><h3>${esc(f.faccao || 'Group livre')}</h3><div class="qg">${esc(f.qg)}</div></div>
       ${f.vips.length ? `<div class="linha-vips">${f.vips.map(seloVip).join('')}</div>` : ''}
-      <div class="rod"><span><span class="ponto-seg"></span>${esc(f.segmento)}</span><span>${esc(f.lider ? f.lider.split(' - ').slice(1).join(' - ') || f.lider : f.assumido ? 'sem líder' : '')}</span></div></a>`).join('') || '<div class="painel vazio" style="grid-column:1/-1">Nenhum group com esses filtros.</div>';
+      <div class="rod"><span><span class="ponto-seg"></span>${esc(f.segmento)}</span><span>${esc(f.lider ? f.lider.split(' - ').slice(1).join(' - ') || f.lider : f.assumido ? 'sem líder' : '')}</span></div></a>`;
+    $('#cartoes', el).innerHTML = agruparFaccoes(lista, SEGMENTOS).map(({ segmento, faccoes }) =>
+      `<section class="fac-segmento ${classeSeg(segmento)}"><h2><span class="ponto-seg"></span>${esc(segmento)} <small>${faccoes.length} groups</small></h2><div class="cartoes">${faccoes.map(card).join('')}</div></section>`
+    ).join('') || '<div class="painel vazio">Nenhum group com esses filtros.</div>';
     $('#contagem', el).textContent = `${lista.length} de ${b.faccoes.length}`;
   };
   el.innerHTML = cab('Organizações', 'Facções e groups', 'Toque num card para ver a ficha completa, com cadastro, conferência e atividade.') + `
@@ -164,7 +168,7 @@ export function faccoes({ el, estado, params }) {
       <div class="pilulas" id="sits">${[['', 'Qualquer situação'], ['assumido', 'Com facção'], ['pendente', 'Pendentes'], ['livre', 'Livres']].map(([v, r]) => `<button data-sit="${v}" class="${filtroFac.situacao === v ? 'ativo' : ''}">${r}</button>`).join('')}</div>
       <span class="fraco" id="contagem"></span>
     </div>
-    <div class="cartoes" id="cartoes"></div>`;
+    <div id="cartoes" class="fac-segmentos"></div>`;
   $('#busca', el).oninput = (e) => { filtroFac.busca = e.target.value; desenhar(); };
   $$('#segs button', el).forEach((bt) => bt.onclick = () => { filtroFac.segmento = bt.dataset.seg; $$('#segs button', el).forEach((x) => x.classList.toggle('ativo', x === bt)); desenhar(); });
   $$('#sits button', el).forEach((bt) => bt.onclick = () => { filtroFac.situacao = bt.dataset.sit; $$('#sits button', el).forEach((x) => x.classList.toggle('ativo', x === bt)); desenhar(); });
@@ -185,7 +189,8 @@ export function ficha({ el, estado }, group) {
     <section class="ficha-topo ${classeSeg(f.segmento)}">
       <a href="#/faccoes" class="fraco" style="text-decoration:none">← Facções</a>
       <div class="grp" style="margin-top:12px">${esc(f.group)} · ${esc(f.segmento)}</div>
-      <h1>${esc(f.faccao || 'Group livre')}</h1>
+      <div class="ficha-identidade"><img class="ficha-logo" src="${esc(logoDaFaccao(linhaDe(estado, 'cadastro', f.group), f.faccao))}" alt="Logo ${esc(f.faccao || 'High')}"><div><h1>${esc(f.faccao || 'Group livre')}</h1>
+      ${staff && f.assumido ? '<div class="acoes"><label class="btn sec" for="foto-org">Enviar logo<input id="foto-org" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn sec" id="remover-logo">Usar logo da High</button></div><p class="fraco" id="foto-status" role="status">PNG, JPG ou WebP · até 8 MB.</p>' : ''}</div></div>
       <div class="muted">${esc(f.qg)}</div>
       <div class="meta">${seloSituacao(f)}${f.garagemVip ? `<span class="selo">Garagem VIP ${esc(f.garagemVip.toLowerCase())}</span>` : ''}${f.condicaoVip && !/NÃO SE APLICA/i.test(f.condicaoVip) ? `<span class="selo alerta">${esc(f.condicaoVip)}</span>` : ''}</div>
       ${estado.perfil.staff ? `<div class="acoes">${f.assumido ? `<a class="btn sec" href="#/avisos?tipo=recolhimento&group=${encodeURIComponent(f.group)}">Recolher</a>` : ''}<a class="btn" href="#/avisos?tipo=entrega&group=${encodeURIComponent(f.group)}">${f.assumido ? 'Aviso de entrega' : 'Entregar group'}</a></div>` : ''}
@@ -211,6 +216,23 @@ export function ficha({ el, estado }, group) {
       </section>
     </div>`;
   $$('[data-copiar]', el).forEach((bt) => bt.onclick = () => copiar(bt.dataset.copiar));
+  const fotoInput = $('#foto-org', el), removerFoto = $('#remover-logo', el);
+  const salvarFoto = async (arquivo) => {
+    const cadastro = linhaDe(estado, 'cadastro', f.group);
+    if (!cadastro) return;
+    fotoInput.disabled = true; removerFoto.disabled = true;
+    const status = $('#foto-status', el);
+    status.textContent = 'Salvando logo…';
+    try {
+      const imagem = arquivo ? await prepararLogo(arquivo) : '';
+      await nuvem.salvarLogoOrg(cadastro.id, normCol(f.faccao), imagem);
+      if (status.isConnected) status.textContent = 'Logo salva.';
+      toast('Logo da organização atualizada.');
+    } catch (e) { if (status.isConnected) status.textContent = e.message || String(e); }
+    finally { fotoInput.disabled = false; removerFoto.disabled = false; fotoInput.value = ''; }
+  };
+  if (fotoInput) fotoInput.onchange = () => { if (fotoInput.files[0]) salvarFoto(fotoInput.files[0]); };
+  if (removerFoto) removerFoto.onclick = () => salvarFoto(null);
   atividadeNaFicha($('#atividade', el), f);
 }
 
