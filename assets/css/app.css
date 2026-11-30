@@ -247,8 +247,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .ficha-topo .grp { font-family: var(--mono); color: var(--texto-2); }
 .ficha-topo h1 { font-size: 40px; margin: 6px 0; }
 .ficha-topo .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-.ficha-topo .acoes { position: absolute; right: 24px; top: 24px; display: flex; gap: 8px; }
-@media (max-width: 760px) { .ficha-topo .acoes { position: static; margin-top: 16px; } }
+.ficha-topo > .acoes { position: absolute; right: 24px; top: 24px; display: flex; gap: 8px; }
+@media (max-width: 760px) { .ficha-topo > .acoes { position: static; margin-top: 16px; } }
 .dados { display: grid; grid-template-columns: 140px 1fr; gap: 8px 14px; margin: 0; }
 .dados dt { color: var(--texto-3); }
 .dados dd { margin: 0; font-weight: 600; }
