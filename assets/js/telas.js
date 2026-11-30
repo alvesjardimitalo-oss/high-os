@@ -4,8 +4,8 @@ import { SEGMENTOS, IMAGENS_MN } from './dados.js';
 import * as nuvem from './nuvem.js';
 import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js';
 import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js';
-import { avisoBase } from './app.js';
-import { iconeSegmento } from './segmentos-icons.js';
+import { avisoBase } from './app.js?v=1.5.1';
+import { imagemSegmento } from './segmentos-icons.js?v=1.5.1';
 import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js';
 import { acompanharMetricas } from './metricas-sync.js';
 import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento } from './base.js';
@@ -159,7 +159,7 @@ export function faccoes({ el, estado, params }) {
       ${f.vips.length ? `<div class="linha-vips">${f.vips.map(seloVip).join('')}</div>` : ''}
       <div class="rod"><span><span class="ponto-seg"></span>${esc(f.segmento)}</span><span>${esc(f.lider ? f.lider.split(' - ').slice(1).join(' - ') || f.lider : f.assumido ? 'sem líder' : '')}</span></div></a>`;
     $('#cartoes', el).innerHTML = agruparFaccoes(lista, SEGMENTOS).map(({ segmento, faccoes }) =>
-      `<details class="fac-segmento fac-arvore ${classeSeg(segmento)}" data-segmento="${esc(segmento)}" ${(t || filtroFac.segmento || segmentosAbertos.get(segmento) !== false) ? 'open' : ''}><summary class="segmento-raiz"><span class="segmento-ilustracao">${iconeSegmento(segmento)}</span><span class="segmento-titulo"><strong>${esc(segmento)}</strong><small>${faccoes.length} groups · ${faccoes.filter(f => f.assumido).length} ocupados</small></span><span class="segmento-seta" aria-hidden="true">⌄</span></summary><div class="segmento-ramos"><div class="cartoes">${faccoes.map(card).join('')}</div></div></details>`
+      `<details class="fac-segmento fac-arvore ${classeSeg(segmento)}" data-segmento="${esc(segmento)}" ${(t || filtroFac.segmento || segmentosAbertos.get(segmento) !== false) ? 'open' : ''}><summary class="segmento-raiz"><span class="segmento-ilustracao">${imagemSegmento(segmento)}</span><span class="segmento-titulo"><strong>${esc(segmento)}</strong><small>${faccoes.length} groups · ${faccoes.filter(f => f.assumido).length} ocupados</small></span><span class="segmento-seta" aria-hidden="true">⌄</span></summary><div class="segmento-ramos"><div class="cartoes">${faccoes.map(card).join('')}</div></div></details>`
     ).join('') || '<div class="painel vazio">Nenhum group com esses filtros.</div>';
     el.querySelectorAll('.fac-arvore').forEach(sec => sec.ontoggle = () => { if (sec.isConnected) segmentosAbertos.set(sec.dataset.segmento, sec.open); });
     $('#contagem', el).textContent = `${lista.length} de ${b.faccoes.length}`;
