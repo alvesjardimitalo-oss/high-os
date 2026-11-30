@@ -462,7 +462,6 @@ export async function metricas(ctx) {
   const { el, aoSair } = ctx;
   const sync = acompanharMetricas({
     ler: () => nuvem.lerMetricas(),
-    visivel: () => !document.hidden,
     desenhar: async (atual, ativo) => {
       const conteudo = document.createElement('div');
       await desenharMetricas({ ...ctx, el: conteudo, atual });
@@ -476,19 +475,19 @@ export async function metricas(ctx) {
         aviso.className = 'aviso erro';
         el.prepend(aviso);
       }
-      aviso.textContent = 'Falha ao atualizar as métricas: ' + (e.message || e) + '. Tentaremos novamente em até um minuto.';
+      aviso.textContent = 'Falha ao atualizar as métricas: ' + (e.message || e) + '. Use Atualizar dados para tentar novamente.';
+      const botao = document.createElement('button');
+      botao.className = 'btn sec';
+      botao.dataset.atualizarMetricas = '';
+      botao.textContent = 'Atualizar dados';
+      aviso.append(botao);
     },
   });
-  const foco = () => sync.atualizar();
-  const clique = (e) => { if (e.target.closest('[data-atualizar-metricas]')) sync.atualizar(true); };
+  const clique = (e) => { if (e.target.closest('[data-atualizar-metricas]')) sync.atualizar(); };
   el.addEventListener('click', clique);
-  document.addEventListener('visibilitychange', foco);
-  window.addEventListener('focus', foco);
   aoSair(() => {
     sync.parar();
     el.removeEventListener('click', clique);
-    document.removeEventListener('visibilitychange', foco);
-    window.removeEventListener('focus', foco);
   });
   el.innerHTML = '<div class="painel vazio">Carregando métricas…</div>';
   await sync.atualizar(true);
@@ -499,7 +498,7 @@ async function desenharMetricas({ el, estado, atual }) {
   el.innerHTML = titulo() + '<div class="painel vazio">Carregando métricas…</div>';
   const [dias, semanas] = await Promise.all([nuvem.diasMetricas(60), nuvem.semanasMetricas()]);
   if (!semanas.length) {
-    el.innerHTML = titulo() + '<div class="painel vazio"><h2 style="margin-bottom:8px">Aguardando o coletor</h2>Nenhuma semana gravada ainda. No computador do administrador, use o atalho <b>High OS - Coletar métricas agora</b>.</div>';
+    el.innerHTML = titulo() + '<div class="painel vazio"><h2 style="margin-bottom:8px">Aguardando o coletor</h2><button class="btn sec" data-atualizar-metricas>Atualizar dados</button><br>Nenhuma semana gravada ainda. No computador do administrador, use o atalho <b>High OS - Coletar métricas agora</b>.</div>';
     return;
   }
 
@@ -748,3 +747,4 @@ export async function config({ el, estado }) {
   $('#novo-usr', el).onclick = () => editar(null);
   $$('[data-editar]', el).forEach((bt) => bt.onclick = () => editar(usuarios.find((u) => u.email === bt.dataset.editar)));
 }
+

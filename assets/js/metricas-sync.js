@@ -1,9 +1,8 @@
-// Atualiza somente quando a coleta muda; descarta respostas após sair da tela.
-export function acompanharMetricas({ ler, desenhar, aoErro, visivel = () => true,
-  agendar = (fn) => setInterval(fn, 60000), cancelar = clearInterval }) {
+// Sem consultas periódicas: lê apenas quando solicitado pela tela ou pelo usuário.
+export function acompanharMetricas({ ler, desenhar, aoErro }) {
   let ativo = true, ocupado = false, assinatura;
   async function atualizar(forcar = false) {
-    if (!ativo || ocupado || (!forcar && !visivel())) return;
+    if (!ativo || ocupado) return;
     ocupado = true;
     try {
       const atual = await ler();
@@ -14,9 +13,10 @@ export function acompanharMetricas({ ler, desenhar, aoErro, visivel = () => true
         if (ativo) assinatura = nova;
       }
     } catch (erro) {
+      assinatura = undefined;
       if (ativo) aoErro(erro);
     } finally { ocupado = false; }
   }
-  const timer = agendar(() => atualizar());
-  return { atualizar, parar() { ativo = false; cancelar(timer); } };
+  return { atualizar, parar() { ativo = false; } };
 }
+

@@ -2,11 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { acompanharMetricas } from '../assets/js/metricas-sync.js';
 function setup(ler, desenhar = async () => {}) {
-  const erros = []; let tick, cancelado = false;
-  const sync = acompanharMetricas({ ler, desenhar, aoErro: e => erros.push(e),
-    agendar: fn => { tick = fn; return 7; }, cancelar: id => { assert.equal(id, 7); cancelado = true; } });
-  return { sync, erros, tick: () => tick(), cancelado: () => cancelado };
+  const erros = [];
+  const sync = acompanharMetricas({ ler, desenhar, aoErro: e => erros.push(e) });
+  return { sync, erros, tick: () => sync.atualizar() };
 }
+test('abrir o controlador não consulta nem agenda leituras', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  let leituras = 0;
+  const x = setup(async () => { leituras++; return {}; });
+  t.mock.timers.tick(24 * 60 * 60 * 1000);
+  assert.equal(leituras, 0);
+  await x.sync.atualizar(true);
+  t.mock.timers.tick(24 * 60 * 60 * 1000);
+  assert.equal(leituras, 1);
+  x.sync.parar();
+});
 test('nova coleta atualiza a tela; mesma coleta não perde filtros', async () => {
   let atual = { lidoEm: '2026-11-30T10:33:00Z', coletor: { status: 'ok' } }, vezes = 0;
   const x = setup(async () => atual, async () => { vezes++; });
@@ -25,7 +35,7 @@ test('resposta atrasada não desenha depois de sair', async () => {
   let resolver, vezes = 0;
   const x = setup(() => new Promise(r => { resolver = r; }), async () => { vezes++; });
   const pendente = x.sync.atualizar(); x.sync.parar(); resolver({ lidoEm: 'a' });
-  await pendente; assert.equal(vezes, 0); assert.equal(x.cancelado(), true);
+  await pendente; assert.equal(vezes, 0);
 });
 test('falha de leitura permite nova tentativa', async () => {
   let vezes = 0, desenhos = 0;
@@ -38,3 +48,4 @@ test('não executa leituras concorrentes', async () => {
   const pendente = x.sync.atualizar(); await x.sync.atualizar(true);
   assert.equal(vezes, 1); resolver({}); await pendente; x.sync.parar();
 });
+
