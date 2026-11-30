@@ -3,7 +3,7 @@ import * as nuvem from './nuvem.js';
 import { montarBase } from './dados.js';
 import { derivar, brutoDasAbas } from './base.js';
 import { esc, $, $$, toast, ICONES } from './ui.js';
-import * as telas from './telas.js';
+import * as telas from './telas.js?v=1.5.1';
 import { telaPlanejador, prepararNuvemPlanejador } from './planejador.js';
 
 export const estado = { usuario: null, perfil: null, base: null, abas: null, meta: null, mercado: null, erro: '', carregado: false };
