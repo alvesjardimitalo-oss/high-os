@@ -323,3 +323,14 @@ tr.apagado td { opacity: .5; }
 .painel h2 .btn.peq { margin-left: 6px; vertical-align: middle; }
 /* Métricas: group livre com presença aparece apagado */
 tr.met-livre td { opacity: .55; }
+
+/* Facções agrupadas e identidade visual */
+.fac-segmentos { display:grid; gap:32px; }
+.fac-segmento > h2 { display:flex; align-items:center; gap:10px; margin:0 0 14px; font-size:19px; }
+.fac-segmento > h2 small { font-size:12px; font-weight:400; opacity:.6; }
+.fac-logo { width:48px; height:48px; flex-shrink:0; object-fit:contain; border-radius:12px; background:rgba(255,255,255,.04); padding:5px; }
+.topo-fac { gap:10px; flex-wrap:wrap; }
+.ficha-identidade { display:flex; gap:22px; align-items:center; margin:16px 0; }
+.ficha-logo { width:112px; height:112px; object-fit:contain; border-radius:20px; background:rgba(255,255,255,.04); padding:10px; flex-shrink:0; }
+.ficha-identidade h1 { margin-top:0; }
+@media(max-width:600px) { .ficha-identidade { align-items:flex-start; gap:14px; } .ficha-logo { width:72px; height:72px; } .ficha-identidade .acoes { flex-wrap:wrap; } }
