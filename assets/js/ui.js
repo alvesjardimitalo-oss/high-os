@@ -41,15 +41,19 @@ export async function copiar(texto) {
 }
 
 const P = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+/* Ícones do menu, desenhados para o contexto do Ilegal/GTA V:
+   radar do minimapa, lata de spray (facções/territórios), prancheta, coroa (VIP),
+   maço de dinheiro, megafone, mapa com waypoint, gráfico de barras, engrenagem e porta. */
 export const ICONES = {
-  painel: P('<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>'),
-  faccoes: P('<path d="M12 3 4 7v5c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/>'),
-  conferencia: P('<path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>'),
-  vips: P('<path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7L12 3Z"/>'),
-  economia: P('<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'),
-  avisos: P('<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14"/>'),
-  planejador: P('<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15M15 6v15"/>'),
-  metricas: P('<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/>'),
+  painel: P('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 18.4 5.6"/><path d="M12 3v2M21 12h-2M12 21v-2M3 12h2"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>'),
+  faccoes: P('<path d="M8.5 10h7v10.2a.8.8 0 0 1-.8.8H9.3a.8.8 0 0 1-.8-.8V10Z"/><path d="M10 10V7.6c0-.9.7-1.6 1.6-1.6h.8c.9 0 1.6.7 1.6 1.6V10"/><path d="M11 6V4h3"/><path d="M8.5 14h7"/><path d="M17.5 4.5h.01M19.5 6.5h.01M17.5 8.5h.01M20.5 3h.01"/>'),
+  conferencia: P('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="m9 13 2 2 4-4.5"/>'),
+  vips: P('<path d="M3.5 8.5 7.5 12 12 5l4.5 7 4-3.5-2 10h-13l-2-10Z"/><path d="M5.5 21h13"/>'),
+  economia: P('<rect x="2.5" y="7" width="19" height="12" rx="2"/><circle cx="12" cy="13" r="2.6"/><path d="M6 10.5h.01M18 15.5h.01"/><path d="M4.5 4h15"/>'),
+  avisos: P('<path d="M3 10.5v3a1 1 0 0 0 1 1h2.5L13 19V5L6.5 9.5H4a1 1 0 0 0-1 1Z"/><path d="M16.5 9a4 4 0 0 1 0 6"/><path d="M19 6.5a7.5 7.5 0 0 1 0 11"/>'),
+  planejador: P('<path d="M3 6.5 8 4.5l5 2 5-2v5"/><path d="M3 6.5v13l5-2 5 2 1.5-.6"/><path d="M8 4.5v13M13 6.5v5"/><path d="M18.5 21s-3.2-3-3.2-5.4a3.2 3.2 0 0 1 6.4 0c0 2.4-3.2 5.4-3.2 5.4Z"/><circle cx="18.5" cy="15.6" r="1" fill="currentColor"/>'),
+  metricas: P('<path d="M3 21h18"/><rect x="5" y="11" width="3.2" height="7" rx="1"/><rect x="10.4" y="5" width="3.2" height="13" rx="1"/><rect x="15.8" y="13" width="3.2" height="5" rx="1"/>'),
   config: P('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>'),
-  sair: P('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>'),
+  sair: P('<path d="M13 3H6.5a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1H13"/><path d="M10 12h11"/><path d="m18 9 3 3-3 3"/>'),
+  seta: P('<path d="m6 9 6 6 6-6"/>'),
 };

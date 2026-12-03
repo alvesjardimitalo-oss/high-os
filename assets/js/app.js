@@ -1,10 +1,10 @@
 // HIGH OS — Central do Ilegal. Inicialização, login e navegação.
-import * as nuvem from './nuvem.js?v=1.6.2';
-import { montarBase } from './dados.js?v=1.6.2';
-import { derivar, brutoDasAbas } from './base.js?v=1.6.2';
-import { esc, $, $$, toast, ICONES } from './ui.js?v=1.6.2';
-import * as telas from './telas.js?v=1.6.2';
-import { telaPlanejador, prepararNuvemPlanejador } from './planejador.js?v=1.6.2';
+import * as nuvem from './nuvem.js?v=1.7.0';
+import { montarBase } from './dados.js?v=1.7.0';
+import { derivar, brutoDasAbas } from './base.js?v=1.7.0';
+import { esc, $, $$, toast, ICONES } from './ui.js?v=1.7.0';
+import * as telas from './telas.js?v=1.7.0';
+import { telaPlanejador, prepararNuvemPlanejador } from './planejador.js?v=1.7.0';
 
 export const estado = { usuario: null, perfil: null, base: null, abas: null, meta: null, mercado: null, erro: '', carregado: false };
 const raiz = $('#raiz');
@@ -26,7 +26,7 @@ const TITULOS = Object.fromEntries(MENU.map((m) => [m.rota, m.texto]));
 function telaLogin(msg = '') {
   raiz.innerHTML = `<div class="login">
     <section class="login-arte">
-      <div class="login-marca"><img src="assets/high_logo.png" alt="">HIGH OS</div>
+      <div class="login-marca"><img src="assets/high_logo-96.webp" alt="" width="96" height="71">HIGH OS</div>
       <div><h1>Central do <em>Ilegal</em>.</h1><p>Facções, groups, VIPs, economia, entregas e o planejador de missões num lugar só.</p></div>
       <span class="fraco">High Roleplay · Season 3</span>
     </section>
@@ -82,7 +82,7 @@ function montarApp() {
   const itens = MENU.filter((m) => !m.admin || p.admin);
   raiz.innerHTML = `<div class="app">
     <nav class="trilho" aria-label="Menu">
-      <img class="logo" src="assets/high_logo.png" alt="High OS">
+      <img class="logo" src="assets/high_logo-96.webp" alt="High OS" width="96" height="71">
       ${itens.map((m) => `<a href="#/${m.rota}" data-rota="${m.rota}" aria-label="${esc(m.texto)}">${ICONES[m.icone]}<span class="dica-nav">${esc(m.texto)}</span></a>`).join('')}
       <a href="#" class="fim" id="sair" aria-label="Sair">${ICONES.sair}<span class="dica-nav">Sair</span></a>
     </nav>
@@ -133,6 +133,6 @@ nuvem.aoMudarLogin(async (usuario) => {
   estado.perfil = p;
   prepararNuvemPlanejador(estado);
   montarApp();
-  $('#tela').innerHTML = '<div class="boot" style="min-height:50vh"><img src="assets/high_logo.png" alt="" width="48" height="48"><span>Carregando a base…</span></div>';
+  $('#tela').innerHTML = '<div class="boot" style="min-height:50vh"><img src="assets/high_logo-96.webp" alt="" width="48" height="36"><span>Carregando a base…</span></div>';
   ligarBase();
 });

@@ -1,16 +1,16 @@
 /* HIGH OS — o planejador (módulo mantido) com as cores da identidade nova. */
 #area-planejador { padding: 20px 28px 40px; }
 #page-planejador {
-  --mpn-bg: #0a0d12; --mpn-panel: #121821; --mpn-line: rgba(255,255,255,.13); --mpn-line-soft: rgba(255,255,255,.07);
-  --mpn-text: #eef3f8; --mpn-muted: #a9b6c6; --mpn-accent: #c6ff3d;
-  --mpk-brand: #c6ff3d; --mpk-ok: #34d399; --mpk-warn: #fbbf24; --mpk-bad: #fb6f6f; --mpk-muted: #6f7d8f;
-  --pv-bg: #0a0d12; --pv-card: #121821; --pv-card2: #17202b; --pv-line: rgba(255,255,255,.07); --pv-line2: rgba(198,255,61,.35);
-  --pv-txt: #eef3f8; --pv-mut: #a9b6c6; --pv-acc: #c6ff3d; --pv-acc2: #a3e01a;
+  --mpn-bg: var(--bg); --mpn-panel: var(--painel); --mpn-line: var(--linha-2); --mpn-line-soft: var(--linha);
+  --mpn-text: var(--texto); --mpn-muted: var(--texto-2); --mpn-accent: var(--acido);
+  --mpk-brand: var(--acido); --mpk-ok: var(--ok); --mpk-warn: var(--alerta); --mpk-bad: var(--erro); --mpk-muted: var(--texto-3);
+  --pv-bg: var(--bg); --pv-card: var(--painel); --pv-card2: var(--painel-2); --pv-line: var(--linha); --pv-line2: rgba(var(--acido-rgb), .35);
+  --pv-txt: var(--texto); --pv-mut: var(--texto-2); --pv-acc: var(--acido); --pv-acc2: var(--acido-2);
   display: block !important; color: var(--texto);
 }
 #page-planejador .mp-card { background: var(--painel); border: 1px solid var(--linha); border-radius: 16px; }
 #page-planejador button { font: inherit; }
-#page-planejador button.primary, #page-planejador .primary { background: var(--acido); color: #0a0d12; border-color: var(--acido); }
+#page-planejador button.primary, #page-planejador .primary { background: linear-gradient(160deg, var(--acido), var(--acido-2)); color: var(--sobre-acido); border-color: var(--acido); }
 #page-planejador input, #page-planejador select, #page-planejador textarea { min-height: 36px; }
 @media (max-width: 760px) { #area-planejador { padding: 12px 12px 96px; } }
 
@@ -23,7 +23,7 @@
 #page-planejador .mp-card.mp-fechado > h3 { margin-bottom: 0 !important; }
 
 /* Botão do mapa para esconder/mostrar a lateral. */
-.mp-alterna-lateral { position: absolute; right: 12px; bottom: 12px; z-index: 500; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--linha-2); background: rgba(10, 13, 18, .88); color: var(--texto); font: 600 12.5px var(--fonte); cursor: pointer; backdrop-filter: blur(8px); }
+.mp-alterna-lateral { position: absolute; right: 12px; bottom: 12px; z-index: 500; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--linha-2); background: rgba(8, 6, 13, .88); color: var(--texto); font: 600 12.5px var(--fonte); cursor: pointer; backdrop-filter: blur(8px); }
 .mp-alterna-lateral:hover { border-color: var(--acido); }
 
 /* Desktop: o editor ocupa exatamente a altura da janela. Barra, etapas e o mapa inteiro
@@ -55,20 +55,20 @@
 
   /* Lateral + mapa preenchem o resto da altura. */
   body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-shell { flex: 1 1 auto; min-height: 0 !important; height: auto !important; display: grid !important; grid-template-columns: 370px minmax(0, 1fr) !important; gap: 10px !important; align-items: stretch !important; }
-  body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-side { position: relative !important; top: auto !important; height: 100% !important; max-height: none !important; min-height: 0; overflow-y: auto !important; padding: 10px 10px 0 !important; border-radius: 14px !important; background: var(--bg-2, #0d1117) !important; border: 1px solid var(--linha) !important; }
+  body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-side { position: relative !important; top: auto !important; height: 100% !important; max-height: none !important; min-height: 0; overflow-y: auto !important; padding: 10px 10px 0 !important; border-radius: 14px !important; background: var(--bg-2) !important; border: 1px solid var(--linha) !important; }
   body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-mapwrap { position: relative !important; top: auto !important; height: 100% !important; min-height: 0 !important; border-radius: 14px !important; }
   body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-mapwrap > .leaflet-container { height: 100% !important; }
 
   /* Cartões mais densos e rodapé da etapa sempre visível no pé da lateral. */
   body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-side .mp-card { padding: 12px !important; margin: 0 0 10px !important; border-radius: 12px !important; }
-  body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-side .mp-card .mp-card { padding: 10px !important; margin: 8px 0 0 !important; background: var(--bg-2, #0d1117) !important; }
+  body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-side .mp-card .mp-card { padding: 10px !important; margin: 8px 0 0 !important; background: var(--bg-2) !important; }
   body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-side .mp-card > h3 { font-size: 13.5px !important; margin: 0 0 10px !important; }
   body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-side label { font-size: 12px !important; }
   body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-side .mp-grid { gap: 8px !important; }
   body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-side .mp-grid:has(> label:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
   body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-side .mp-readout,
   body.no-planejador #page-planejador:not(.mp-library-mode) .mission-planner-side .mpk-hint { font-size: 12px !important; padding: 8px 10px !important; }
-  body.no-planejador #page-planejador:not(.mp-library-mode) #mpStepFooter { position: sticky !important; bottom: 0 !important; z-index: 5; margin: 0 -10px !important; padding: 10px !important; background: var(--bg-2, #0d1117) !important; border-top: 1px solid var(--linha) !important; border-radius: 0 !important; }
+  body.no-planejador #page-planejador:not(.mp-library-mode) #mpStepFooter { position: sticky !important; bottom: 0 !important; z-index: 5; margin: 0 -10px !important; padding: 10px !important; background: var(--bg-2) !important; border-top: 1px solid var(--linha) !important; border-radius: 0 !important; }
 
   /* Lateral escondida: o mapa ocupa a largura toda. */
   body.no-planejador #page-planejador.mp-sem-lateral:not(.mp-library-mode) .mission-planner-shell { grid-template-columns: minmax(0, 1fr) !important; }
@@ -79,7 +79,7 @@
 body.no-planejador #page-planejador.mp-gas-operational:not(.mp-library-mode) #mpTabBar.mp-tabbar { display: none !important; }
 
 /* SAFE dinâmica: rotas possíveis (A, B, C…) — o servidor sorteia uma por partida. */
-#page-planejador .mp-safe-rotas { margin-top: 10px; padding: 10px; border: 1px dashed rgba(198, 255, 61, .35); border-radius: 10px; background: rgba(198, 255, 61, .04); }
+#page-planejador .mp-safe-rotas { margin-top: 10px; padding: 10px; border: 1px dashed rgba(var(--acido-rgb), .35); border-radius: 10px; background: rgba(var(--acido-rgb), .04); }
 #page-planejador .mp-safe-rotas-tit { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
 #page-planejador .mp-safe-rotas-tit b { font-size: 12px; letter-spacing: .06em; }
 #page-planejador .mp-safe-rotas-tit small { font-size: 11.5px; color: var(--texto-3); }
