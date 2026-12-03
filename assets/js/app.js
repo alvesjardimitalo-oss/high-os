@@ -1,10 +1,10 @@
 // HIGH OS — Central do Ilegal. Inicialização, login e navegação.
-import * as nuvem from './nuvem.js?v=1.6.0';
-import { montarBase } from './dados.js?v=1.6.0';
-import { derivar, brutoDasAbas } from './base.js?v=1.6.0';
-import { esc, $, $$, toast, ICONES } from './ui.js?v=1.6.0';
-import * as telas from './telas.js?v=1.6.0';
-import { telaPlanejador, prepararNuvemPlanejador } from './planejador.js?v=1.6.0';
+import * as nuvem from './nuvem.js?v=1.6.1';
+import { montarBase } from './dados.js?v=1.6.1';
+import { derivar, brutoDasAbas } from './base.js?v=1.6.1';
+import { esc, $, $$, toast, ICONES } from './ui.js?v=1.6.1';
+import * as telas from './telas.js?v=1.6.1';
+import { telaPlanejador, prepararNuvemPlanejador } from './planejador.js?v=1.6.1';
 
 export const estado = { usuario: null, perfil: null, base: null, abas: null, meta: null, mercado: null, erro: '', carregado: false };
 const raiz = $('#raiz');
@@ -126,7 +126,9 @@ window.addEventListener('hashchange', rotear);
 nuvem.aoMudarLogin(async (usuario) => {
   estado.usuario = usuario;
   if (!usuario) { if (pararBase) { pararBase(); pararBase = null; } estado.perfil = null; estado.carregado = false; estado.abas = null; estado.base = null; telaLogin(); return; }
-  const p = await nuvem.perfil(usuario.email);
+  let p;
+  try { p = await nuvem.perfil(usuario.email); }
+  catch (err) { await nuvem.sair(); telaLogin(err.message || 'Sem conexão com o servidor do High OS. Tente de novo.'); return; }
   if (!p) { await nuvem.sair(); telaLogin(`A conta ${usuario.email} não está cadastrada ou está desativada no High OS.`); return; }
   estado.perfil = p;
   prepararNuvemPlanejador(estado);

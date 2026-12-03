@@ -205,3 +205,35 @@ export function planoExportacao(chaveAba, aba, grade) {
   }
   return { dados, linhas: n, limpas: Math.max(0, ocupadas - n), semPlanilha, formulas };
 }
+
+/* ---------------- Usuários ---------------- */
+export const PAPEIS_BASE = ['ADMIN', 'STAFF', 'CONSULTA'];
+const papelDe = (u) => String(u?.role || 'CONSULTA').toUpperCase();
+/**
+ * Papéis oferecidos na edição: os três padrão + os que já existem na equipe (ex.: RH_*).
+ * O papel atual do usuário SEMPRE está na lista; sem isso o navegador marcaria a
+ * primeira opção (ADMIN) e um simples "Salvar" promoveria a pessoa.
+ */
+export function opcoesPapel(atual, usuarios = []) {
+  const extras = new Set(usuarios.map(papelDe).filter((p) => !PAPEIS_BASE.includes(p)));
+  if (atual) { const a = String(atual).toUpperCase(); if (!PAPEIS_BASE.includes(a)) extras.add(a); }
+  return [...PAPEIS_BASE, ...[...extras].sort()];
+}
+/**
+ * Impede que a mudança deixe o High OS sem administrador ativo ou que o ADMIN
+ * logado se rebaixe, se desative ou se exclua. novo = null significa exclusão.
+ * Devolve a mensagem de bloqueio, ou '' se pode seguir.
+ */
+export function bloqueioUsuario(usuarios, euEmail, email, novo) {
+  const alvo = String(email || '').toLowerCase();
+  const eu = String(euEmail || '').toLowerCase();
+  const continuaAdmin = novo && String(novo.role || '').toUpperCase() === 'ADMIN' && novo.active !== false;
+  if (alvo === eu && !continuaAdmin) {
+    return novo ? 'Você não pode tirar o seu próprio acesso de ADMIN nem se desativar. Peça a outro ADMIN.' : 'Você não pode excluir a sua própria conta. Peça a outro ADMIN.';
+  }
+  const adminsDepois = usuarios
+    .map((u) => (String(u.email).toLowerCase() === alvo ? (novo ? { ...u, ...novo } : null) : u))
+    .filter((u) => u && papelDe(u) === 'ADMIN' && u.active !== false);
+  if (!adminsDepois.length) return 'O High OS precisa ter pelo menos um ADMIN ativo.';
+  return '';
+}

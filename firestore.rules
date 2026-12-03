@@ -41,10 +41,30 @@ service cloud.firestore {
     }
 
     // ---------- HIGH OS · usuários ----------
+    // Log obrigatório (usado pelos usuários e pela base): ver hos/dados/alteracoes mais abaixo.
+    function caminhoLog(id) {
+      return /databases/$(database)/documents/hos/dados/alteracoes/$(id);
+    }
+    function logDestaOperacao(id, aba, linha) {
+      return id is string && id.size() > 0 && id.size() <= 120
+        && existsAfter(caminhoLog(id))
+        && getAfter(caminhoLog(id)).data.aba == aba
+        && getAfter(caminhoLog(id)).data.linha == linha
+        && getAfter(caminhoLog(id)).data.em == request.time;
+    }
+    // Usuários: só ADMIN muda, sempre com log junto (aba "usuarios"), e o ADMIN logado
+    // não consegue tirar o próprio acesso de ADMIN, se desativar nem se excluir.
     match /users/{email} {
       allow get: if signedIn() && (email.lower() == myEmail() || isAdmin());
       allow list: if isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin()
+                            && logDestaOperacao(request.resource.data.get('logId', ''), 'usuarios', email)
+                            && (email.lower() != myEmail()
+                                || (string(request.resource.data.get('role', '')).upper() == 'ADMIN'
+                                    && request.resource.data.get('active', true) != false));
+      allow delete: if isAdmin() && email.lower() != myEmail()
+                    && existsAfter(caminhoLog('exclusao-usuarios-' + email + '-' + resource.data.get('logId', 'importado')))
+                    && getAfter(caminhoLog('exclusao-usuarios-' + email + '-' + resource.data.get('logId', 'importado'))).data.em == request.time;
     }
 
     // ---------- HIGH OS · webhooks dos avisos (endereços ficam fora do código público) ----------
@@ -75,16 +95,6 @@ service cloud.firestore {
     // hos/planilha/{aba}/{linha}: { ordem, valores: { coluna: texto }, atualizadoEm, atualizadoPor, logId, logoOrg? }
     // Toda gravação precisa criar o log em hos/dados/alteracoes NA MESMA operação:
     // logId aponta para ele, e o log tem de ser desta linha e deste instante (em == request.time).
-    function caminhoLog(id) {
-      return /databases/$(database)/documents/hos/dados/alteracoes/$(id);
-    }
-    function logDestaOperacao(id, aba, linha) {
-      return id is string && id.size() > 0 && id.size() <= 120
-        && existsAfter(caminhoLog(id))
-        && getAfter(caminhoLog(id)).data.aba == aba
-        && getAfter(caminhoLog(id)).data.linha == linha
-        && getAfter(caminhoLog(id)).data.em == request.time;
-    }
     // Importação da planilha (só ADMIN): cada lote marca hos/planilha.importandoEm com o mesmo
     // instante; nesse lote as linhas dispensam log individual (há um log único da importação).
     function importacaoEmAndamento() {

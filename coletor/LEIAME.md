@@ -52,3 +52,9 @@ A tela Métricas avisa em três situações:
 ## Regras do Firestore
 
 As regras de `hos/metricas` estão em `firestore.rules`: qualquer usuário ativo lê, e ninguém grava pelo navegador. O coletor usa a chave de serviço, que não passa pelas regras. Publique o arquivo inteiro no Console, conforme o README da raiz.
+
+## Atualizar o coletor no computador
+
+Quando `coletor.mjs` ou `montar.mjs` mudarem no GitHub, baixe os dois arquivos novos (no GitHub, abra o arquivo › botão **Download raw file**) e substitua os da pasta `coletor` do computador. A chave (`chave-servico.json`) e a sessão (`perfil/`) continuam onde estão. Depois rode `npm run testar` para conferir.
+
+Desde a versão de dezembro/2026, o coletor relê no site só as semanas que faltam no Firestore e as duas mais recentes, e grava em lotes de até 400 documentos. A coleta não fica mais lenta com o passar dos meses.
