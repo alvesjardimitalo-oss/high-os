@@ -3,8 +3,8 @@
 //  - a ponte window.HighOSMissionCloud, que o módulo usa para ler/gravar zonas no Firebase;
 //  - a montagem da tela, numa área que NÃO é destruída ao trocar de tela (o Leaflet
 //    fica preso aos elementos onde nasceu).
-import * as nuvem from './nuvem.js?v=1.6.0';
-import { $ } from './ui.js?v=1.6.0';
+import * as nuvem from './nuvem.js?v=1.6.1';
+import { $ } from './ui.js?v=1.6.1';
 
 let carregando = null, ultimaLeitura = null, ultimaEm = 0;
 

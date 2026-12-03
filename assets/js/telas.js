@@ -1,14 +1,14 @@
 // HIGH OS — telas. Os dados das facções vêm do Firebase (base.js); a planilha só recebe cópia pelo ADMIN.
-import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar } from './ui.js?v=1.6.0';
-import { SEGMENTOS, IMAGENS_MN } from './dados.js?v=1.6.0';
-import * as nuvem from './nuvem.js?v=1.6.0';
-import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js?v=1.6.0';
-import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js?v=1.6.0';
-import { avisoBase } from './app.js?v=1.6.0';
-import { imagemSegmento } from './segmentos-icons.js?v=1.6.0';
-import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js?v=1.6.0';
-import { acompanharMetricas } from './metricas-sync.js?v=1.6.0';
-import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento } from './base.js?v=1.6.0';
+import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar } from './ui.js?v=1.6.1';
+import { SEGMENTOS, IMAGENS_MN } from './dados.js?v=1.6.1';
+import * as nuvem from './nuvem.js?v=1.6.1';
+import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js?v=1.6.1';
+import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js?v=1.6.1';
+import { avisoBase } from './app.js?v=1.6.1';
+import { imagemSegmento } from './segmentos-icons.js?v=1.6.1';
+import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js?v=1.6.1';
+import { acompanharMetricas } from './metricas-sync.js?v=1.6.1';
+import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento, opcoesPapel, bloqueioUsuario } from './base.js?v=1.6.1';
 
 const semDados = (el) => {
   el.innerHTML = avisoBase() || '<div class="painel vazio">Carregando a base…</div>';
@@ -710,7 +710,6 @@ const valorLog = (a, estado) => {
 };
 export async function config({ el, estado }) {
   const [w, usuarios, alteracoes] = await Promise.all([nuvem.lerWebhooks().catch(() => ({})), nuvem.listarUsuarios().catch(() => []), nuvem.ultimasAlteracoes(15).catch(() => [])]);
-  const papeis = ['ADMIN', 'STAFF', 'CONSULTA'];
   const meta = estado.meta || {};
   const quando = (t, por) => (t?.toDate ? `${t.toDate().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${por ? ' · ' + esc(por) : ''}` : '<span class="fraco">nunca</span>');
   const contagem = Object.entries(ABAS).map(([k, a]) => `<span class="selo">${esc(a.rotulo)} · ${(estado.abas?.[k]?.linhas || []).length}</span>`).join(' ');
@@ -722,10 +721,13 @@ export async function config({ el, estado }) {
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
         <button class="btn" id="exportar" ${estado.abas?.cadastro?.linhas?.length ? '' : 'disabled'}>Enviar para a planilha</button>
         <button class="btn sec" id="importar">Importar da planilha</button>
+        <button class="btn sec" id="baixar-copia">Baixar cópia da base</button>
+        <button class="btn sec" id="restaurar-copia">Restaurar cópia…</button>
+        <input type="file" id="arquivo-copia" accept=".json,application/json" hidden>
       </div>
-      <p class="fraco" style="font-size:12px;margin:10px 0 0">Importar substitui o que está no High OS pelo que está na planilha. Use só na migração ou para desfazer.</p>
+      <p class="fraco" style="font-size:12px;margin:10px 0 0">Importar substitui o que está no High OS pelo que está na planilha. Use só na migração ou para desfazer. Antes de importar ou restaurar, o High OS baixa uma cópia da base atual no seu computador.</p>
       <h3 style="margin:18px 0 8px">Últimas alterações</h3>
-      <div class="lista">${alteracoes.map((a) => `<div class="item-lista"><span class="tag">${esc(a.aba === '*' ? 'base' : ABAS[a.aba]?.rotulo || a.aba)}</span><span><b>${esc(a.acao || '')}</b> <span class="fraco">${esc(a.aba === '*' ? '' : String(valorLog(a, estado)))}</span>${a.aba !== '*' && a.depois ? `<br><small class="muted">${esc(Object.entries(a.depois).map(([c, v]) => `${c}: ${a.antes?.[c] ?? ''} → ${v}`).join(' · ').slice(0, 180))}</small>` : ''}</span><span class="fim fraco">${a.em ? a.em.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''} · ${esc(a.por || '')}</span></div>`).join('') || '<div class="vazio">Nenhuma alteração registrada.</div>'}</div>
+      <div class="lista">${alteracoes.map((a) => `<div class="item-lista"><span class="tag">${esc(a.aba === '*' ? 'base' : a.aba === 'usuarios' ? 'Usuários' : ABAS[a.aba]?.rotulo || a.aba)}</span><span><b>${esc(a.acao || '')}</b> <span class="fraco">${esc(a.aba === '*' ? '' : String(valorLog(a, estado)))}</span>${a.aba !== '*' && a.depois ? `<br><small class="muted">${esc(Object.entries(a.depois).map(([c, v]) => `${c}: ${a.antes?.[c] ?? ''} → ${v}`).join(' · ').slice(0, 180))}</small>` : ''}</span><span class="fim fraco">${a.em ? a.em.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''} · ${esc(a.por || '')}</span></div>`).join('') || '<div class="vazio">Nenhuma alteração registrada.</div>'}</div>
     </section>
     <div class="grade g-2">
       <section class="painel"><h2>Webhooks dos avisos</h2>
@@ -742,10 +744,38 @@ export async function config({ el, estado }) {
           <button class="btn peq fantasma" data-editar="${esc(u.email)}">Editar</button></div>`).join('') || '<div class="vazio">Sem usuários.</div>'}</div>
       </section>
     </div>`;
+  /** Baixa a base atual (lida do Firebase) como arquivo .json. Devolve false se não conseguiu. */
+  const baixarCopia = async () => {
+    try {
+      const c = await nuvem.copiaDaBase();
+      const nome = `high-os-base-${c.geradoEm.slice(0, 16).replace(/[:T]/g, '-')}.json`;
+      const url = URL.createObjectURL(new Blob([JSON.stringify(c)], { type: 'application/json' }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: nome });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast(`Cópia baixada: ${nome} (${c.abas.cadastro.length} groups).`);
+      return true;
+    } catch (err) { toast('Não foi possível baixar a cópia: ' + (err.message || err), 'erro'); return false; }
+  };
+  $('#baixar-copia', el).onclick = async (e) => { e.target.disabled = true; await baixarCopia(); e.target.disabled = false; };
+  $('#restaurar-copia', el).onclick = () => $('#arquivo-copia', el).click();
+  $('#arquivo-copia', el).onchange = async (e) => {
+    const arq = e.target.files?.[0]; e.target.value = '';
+    if (!arq) return;
+    let c, contagem;
+    try { c = JSON.parse(await arq.text()); contagem = nuvem.validarCopia(c); }
+    catch (err) { return toast(err instanceof SyntaxError ? 'O arquivo não é um JSON válido.' : (err.message || String(err)), 'erro'); }
+    const resumo = Object.entries(contagem).map(([k, v]) => `${ABAS[k].rotulo} ${v}`).join(' · ');
+    if (!(await confirmar(`Restaurar a cópia de ${new Date(c.geradoEm).toLocaleString('pt-BR')} (${resumo})? A base atual será substituída; antes disso o High OS baixa uma cópia dela.`, { ok: 'Restaurar', perigo: true }))) return;
+    if (!(await baixarCopia())) return toast('Restauração cancelada: sem a cópia da base atual, nada foi alterado.', 'erro');
+    try { await nuvem.restaurarCopia(c); toast('Cópia restaurada.'); } catch (err) { toast('Não restaurou: ' + (err.message || err), 'erro'); }
+    config({ el, estado });
+  };
   $('#importar', el).onclick = async (e) => {
     const n = (estado.abas?.cadastro?.linhas || []).length;
-    if (!(await confirmar(n ? `Substituir a base do High OS (${n} groups no cadastro) pelo que está na planilha agora? O que foi alterado no sistema e não foi enviado para a planilha se perde.` : 'Importar a planilha de facções para o High OS?', { ok: 'Importar', perigo: !!n }))) return;
+    if (!(await confirmar(n ? `Substituir a base do High OS (${n} groups no cadastro) pelo que está na planilha agora? O que foi alterado no sistema e não foi enviado para a planilha se perde. Antes, uma cópia da base atual será baixada no seu computador.` : 'Importar a planilha de facções para o High OS?', { ok: 'Importar', perigo: !!n }))) return;
     e.target.disabled = true;
+    if (n && !(await baixarCopia())) { e.target.disabled = false; return toast('Importação cancelada: sem a cópia da base atual, nada foi alterado.', 'erro'); }
     try { const r = await nuvem.importarDaPlanilha(); toast(`Importado: ${Object.entries(r).map(([k, v]) => `${ABAS[k].rotulo} ${v}`).join(' · ')}.`); }
     catch (err) { toast('Não importou: ' + (err.message || err), 'erro'); }
     config({ el, estado });
@@ -770,17 +800,24 @@ export async function config({ el, estado }) {
     const m = modal({ titulo: u ? 'Editar usuário' : 'Novo usuário', corpo: `<form id="f-usr">
       <label class="campo"><span>E-mail Google</span><input name="email" type="email" required value="${esc(u?.email || '')}" ${u ? 'readonly' : ''}></label>
       <label class="campo"><span>Nome</span><input name="name" value="${esc(u?.name || u?.nome || '')}"></label>
-      <label class="campo"><span>Papel</span><select name="role">${papeis.map((p) => `<option ${String(u?.role || 'STAFF').toUpperCase() === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
+      <label class="campo"><span>Papel</span><select name="role">${opcoesPapel(u?.role, usuarios).map((p) => `<option value="${esc(p)}" ${String(u?.role || 'STAFF').toUpperCase() === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
       <label class="campo"><span>Situação</span><select name="active"><option value="1">Ativo</option><option value="0" ${u?.active === false ? 'selected' : ''}>Inativo</option></select></label></form>`,
       acoes: `${u ? '<button class="btn perigo" data-excluir style="margin-right:auto">Excluir</button>' : ''}<button class="btn fantasma" data-fechar>Cancelar</button><button class="btn" data-salvar>Salvar</button>` });
     m.el.querySelector('[data-salvar]').onclick = async () => {
       const d = Object.fromEntries(new FormData(m.el.querySelector('form')).entries());
       if (!/@/.test(d.email)) return toast('Informe o e-mail.', 'erro');
-      try { await nuvem.salvarUsuario(d.email, { name: d.name, role: d.role, active: d.active === '1' }); m.fechar(); toast('Usuário salvo.'); config({ el, estado }); } catch (err) { toast('Erro: ' + err.message, 'erro'); }
+      const novo = { name: d.name, role: d.role, active: d.active === '1' };
+      if (!u && usuarios.some((x) => x.email.toLowerCase() === d.email.toLowerCase())) return toast('Esse e-mail já está cadastrado. Use Editar.', 'erro');
+      const bloqueio = bloqueioUsuario(usuarios, estado.perfil?.email, d.email, novo);
+      if (bloqueio) return toast(bloqueio, 'erro');
+      const antes = u ? { name: u.name || u.nome || '', role: String(u.role || 'CONSULTA').toUpperCase(), active: u.active !== false } : {};
+      try { await nuvem.salvarUsuario(d.email, novo, antes); m.fechar(); toast('Usuário salvo.'); config({ el, estado }); } catch (err) { toast('Erro: ' + err.message, 'erro'); }
     };
     m.el.querySelector('[data-excluir]')?.addEventListener('click', async () => {
+      const bloqueio = bloqueioUsuario(usuarios, estado.perfil?.email, u.email, null);
+      if (bloqueio) return toast(bloqueio, 'erro');
       if (!(await confirmar(`Excluir ${u.email} do High OS?`, { ok: 'Excluir', perigo: true }))) return;
-      try { await nuvem.excluirUsuario(u.email); m.fechar(); toast('Usuário excluído.'); config({ el, estado }); } catch (err) { toast('Erro: ' + err.message, 'erro'); }
+      try { await nuvem.excluirUsuario(u.email, { name: u.name || u.nome || '', role: String(u.role || 'CONSULTA').toUpperCase(), active: u.active !== false }); m.fechar(); toast('Usuário excluído.'); config({ el, estado }); } catch (err) { toast('Erro: ' + err.message, 'erro'); }
     });
   };
   $('#novo-usr', el).onclick = () => editar(null);

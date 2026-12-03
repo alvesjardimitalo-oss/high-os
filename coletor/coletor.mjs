@@ -12,7 +12,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { montarAtual, montarDias, montarSemana, semanasDesde, montarQgs } from './montar.mjs';
+import { montarAtual, montarDias, montarSemana, semanasDesde, montarQgs, semanasParaLer, emLotesDeGravacao } from './montar.mjs';
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -70,7 +70,7 @@ async function emLotes(itens, n, fn) {
 }
 
 /** Lê tudo do site e devolve os documentos prontos para o Firestore. */
-async function lerSite() {
+async function lerSite(semanasGravadas = []) {
   const ctx = await abrirNavegador(false);
   try {
     const page = ctx.pages()[0] || await ctx.newPage();
@@ -91,10 +91,10 @@ async function lerSite() {
       return [org, { dia, hora }];
     });
     // Uma ficha por semana (segunda a domingo) desde o início do acompanhamento.
-    // Semanas fechadas não mudam, mas regravar é barato e corrige atrasos do site.
+    // Só relê as que faltam no Firestore e as duas mais recentes: semanas fechadas não mudam.
     const agora = Date.parse(lidoEm);
     const semanas = {};
-    for (const s of semanasDesde(num(semana?.trackingSince) || agora, agora)) {
+    for (const s of semanasParaLer(semanasDesde(num(semana?.trackingSince) || agora, agora), semanasGravadas)) {
       const ov = await lerApi(page, `ilegal/overview?preset=custom&from=${s.de}&to=${s.ate}`);
       semanas[s.de] = montarSemana(ov, s, agora);
     }
@@ -120,13 +120,16 @@ async function coletar() {
   const refAtual = db.doc('hos/metricas');
 
   try {
-    const { atual, dias, semanas, qgs, orgs } = await lerSite();
-    const lote = db.batch();
-    lote.set(refAtual, { ...atual, coletor: { status: 'ok', em: FieldValue.serverTimestamp(), erro: '' } });
-    for (const [dia, doc] of Object.entries(dias)) lote.set(db.doc(`hos/metricas/dias/${dia}`), doc, { merge: true });
-    for (const [de, doc] of Object.entries(semanas)) lote.set(db.doc(`hos/metricas/semanas/${de}`), doc);
-    if (qgs.length) lote.set(db.doc('hos/qgs'), { lidoEm: atual.lidoEm, origem: 'metricas.highrp.net/ilegal/map', qgs });
-    await lote.commit();
+    const gravadas = (await db.collection('hos/metricas/semanas').listDocuments()).map((d) => d.id);
+    const { atual, dias, semanas, qgs, orgs } = await lerSite(gravadas);
+    // Dias e semanas primeiro, em lotes de até 400; o resumo (com status "ok") por último,
+    // para a tela só mostrar "ok" quando tudo foi gravado.
+    const ops = [];
+    for (const [dia, doc] of Object.entries(dias)) ops.push((l) => l.set(db.doc(`hos/metricas/dias/${dia}`), doc, { merge: true }));
+    for (const [de, doc] of Object.entries(semanas)) ops.push((l) => l.set(db.doc(`hos/metricas/semanas/${de}`), doc));
+    if (qgs.length) ops.push((l) => l.set(db.doc('hos/qgs'), { lidoEm: atual.lidoEm, origem: 'metricas.highrp.net/ilegal/map', qgs }));
+    for (const grupo of emLotesDeGravacao(ops)) { const lote = db.batch(); grupo.forEach((f) => f(lote)); await lote.commit(); }
+    await refAtual.set({ ...atual, coletor: { status: 'ok', em: FieldValue.serverTimestamp(), erro: '' } });
     log(`OK · ${orgs} organizações · ${Object.keys(dias).length} dias · ${Object.keys(semanas).length} semanas gravados.`);
   } catch (e) {
     // A tela de Métricas mostra este aviso, assim ninguém confia em número parado.

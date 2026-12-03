@@ -171,3 +171,21 @@ export function montarQgs(map, { raioMin = 150, folga = 60, raioPonto = 60, dist
   }
   return out.sort((a, b) => a.group.localeCompare(b.group, 'pt-BR', { numeric: true }) || (a.tipo === 'qg' ? -1 : b.tipo === 'qg' ? 1 : 0));
 }
+
+/**
+ * Quais semanas reler no site: as que ainda não estão no Firestore e as duas mais
+ * recentes (a em andamento e a anterior, que o site ainda pode corrigir). Semanas
+ * fechadas há mais tempo não mudam; reler todas deixaria a coleta cada vez mais lenta.
+ */
+export function semanasParaLer(todas, gravadas, recentes = 2) {
+  const ja = new Set(gravadas || []);
+  const ultimas = new Set(todas.slice(-recentes).map((s) => s.de));
+  return todas.filter((s) => !ja.has(s.de) || ultimas.has(s.de));
+}
+
+/** Divide gravações em lotes que cabem no limite do Firestore (500 por lote). */
+export function emLotesDeGravacao(ops, tamanho = 400) {
+  const lotes = [];
+  for (let i = 0; i < ops.length; i += tamanho) lotes.push(ops.slice(i, i + tamanho));
+  return lotes;
+}

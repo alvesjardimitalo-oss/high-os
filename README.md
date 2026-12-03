@@ -10,6 +10,8 @@ Painel da staff do Ilegal do High Roleplay. Sistema refeito do zero em novembro 
   - Cada aba fica em `hos/planilha/{aba}/{linha}` (`{ ordem, valores }`); cabeçalhos e datas em `hos/planilha`. Leitura em tempo real para todos.
   - Entrega e recolhimento atualizam o cadastro na hora; a staff edita cadastro, conferência, VIPs e histórico pelas telas. Toda alteração vai para `hos/dados/alteracoes` (antes/depois, quem, quando).
   - **O log é obrigatório:** as regras só aceitam gravar uma linha se o log for criado na mesma operação (`logId`). Na importação da planilha o ADMIN grava um log único.
+  - **Usuários:** mudanças de usuário também vão para o log, e as regras impedem o ADMIN logado de tirar o próprio acesso, se desativar ou se excluir. A edição sempre mostra o papel atual da pessoa (inclusive `RH_*`).
+  - **Cópia de segurança:** em Configurações, *Baixar cópia da base* salva tudo num `.json`; *Restaurar cópia…* volta a base para aquele arquivo. Importar da planilha e restaurar baixam antes uma cópia da base atual.
   - **Entrega e recolhimento em transação:** o cadastro é gravado primeiro, só se ninguém tiver mexido no group desde que a tela abriu; depois sai o aviso no Discord. Se o Discord recusar, o cadastro volta ao que era (com log).
   - Colunas que na planilha são fórmula (segmento, QG, status, VIPs da conferência) são calculadas pelo sistema (`assets/js/base.js`).
   - **Planilha só por botão (ADMIN), em Configurações:** *Importar da planilha* (migração; substitui a base) e *Enviar para a planilha* (copia a base para a planilha mantendo as fórmulas e refazendo as que sumiram). O Google pede a permissão de edição só nessa hora.

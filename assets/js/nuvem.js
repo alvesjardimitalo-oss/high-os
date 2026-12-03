@@ -4,8 +4,8 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import {
   getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, orderBy, limit, serverTimestamp, deleteDoc, writeBatch, onSnapshot, runTransaction,
 } from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js';
-import { PLANILHAS, FAIXAS, CATALOGO_MN } from './dados.js?v=1.6.0';
-import { CHAVES_ABAS, daMatriz, planoExportacao, idNovo, colunasAlteradas } from './base.js?v=1.6.0';
+import { PLANILHAS, FAIXAS, CATALOGO_MN } from './dados.js?v=1.6.1';
+import { CHAVES_ABAS, daMatriz, planoExportacao, idNovo, colunasAlteradas } from './base.js?v=1.6.1';
 
 const app = initializeApp({
   apiKey: 'AIzaSyBKtl3rCA9Id1RDMwGch-yi4hxAs83DraU',
@@ -63,7 +63,17 @@ export const aoMudarLogin = (cb) => onAuthStateChanged(auth, cb);
    enviar avisos e editar o planejador). O cadastro de usuários é o mesmo de antes. */
 export async function perfil(email) {
   const e = String(email || '').toLowerCase();
-  const s = (await getDoc(doc(db, 'users', e)).catch(() => null)) || null;
+  let s = null;
+  // Sem permissão = conta não cadastrada (ou e-mail não verificado). Qualquer outro erro é rede/servidor:
+  // tenta de novo antes de desistir, e avisa como falha de conexão, não como "não cadastrada".
+  for (let tentativa = 1; ; tentativa++) {
+    try { s = await getDoc(doc(db, 'users', e)); break; }
+    catch (err) {
+      if (err?.code === 'permission-denied') return null;
+      if (tentativa >= 3) { const x = new Error('Sem conexão com o servidor do High OS. Confira a internet e tente de novo.'); x.rede = true; throw x; }
+      await new Promise((r) => setTimeout(r, 1500 * tentativa));
+    }
+  }
   const d = s?.exists() ? s.data() : null;
   if (!d || d.active === false) return null;
   const papel = String(d.role || 'CONSULTA').toUpperCase();
@@ -77,8 +87,25 @@ export async function listarUsuarios() {
   const s = await getDocs(collection(db, 'users'));
   return s.docs.map((d) => ({ email: d.id, ...d.data() })).sort((a, b) => a.email.localeCompare(b.email));
 }
-export const salvarUsuario = (email, dados) => setDoc(doc(db, 'users', String(email).toLowerCase()), dados, { merge: true });
-export const excluirUsuario = (email) => deleteDoc(doc(db, 'users', String(email).toLowerCase()));
+/* Mudanças de usuário também vão para o log (aba "usuarios"); as regras exigem o log junto. */
+export async function salvarUsuario(email, dados, antes = {}) {
+  const e = String(email).toLowerCase();
+  const log = doc(collection(db, 'hos', 'dados', 'alteracoes'));
+  const lote = writeBatch(db);
+  lote.set(doc(db, 'users', e), { ...dados, logId: log.id }, { merge: true });
+  lote.set(log, { aba: 'usuarios', linha: e, acao: antes.role === undefined ? 'usuário criado' : 'usuário alterado', motivo: '', antes, depois: dados, por: eu(), em: serverTimestamp() });
+  await lote.commit();
+}
+export async function excluirUsuario(email, antes = {}) {
+  const e = String(email).toLowerCase();
+  const ref = doc(db, 'users', e);
+  const atual = await getDoc(ref);
+  const lote = writeBatch(db);
+  lote.delete(ref);
+  lote.set(doc(db, 'hos', 'dados', 'alteracoes', `exclusao-usuarios-${e}-${(atual.exists() && atual.data().logId) || 'importado'}`),
+    { aba: 'usuarios', linha: e, acao: 'usuário excluído', motivo: '', antes, depois: {}, por: eu(), em: serverTimestamp() });
+  await lote.commit();
+}
 
 /* ---------------- Base das facções (Firebase) ----------------
    hos/planilha                → { cabecalhos, importadoEm, importadoPor, exportadoEm, exportadoPor }
@@ -183,12 +210,25 @@ export async function importarDaPlanilha() {
   const j = await chamarPlanilha(`/values:batchGet?${qs}&valueRenderOption=FORMATTED_VALUE`);
   const abas = Object.fromEntries(CHAVES_ABAS.map((k, i) => [k, daMatriz(j.valueRanges?.[i]?.values || [], k)]));
   if (!abas.cadastro.linhas.length) throw new Error('A aba Cadastro de Facções veio vazia. Nada foi alterado.');
+  await substituirBase(abas, 'importação da planilha');
+  await setDoc(refMeta(), { cabecalhos: Object.fromEntries(CHAVES_ABAS.map((k) => [k, abas[k].cabecalho])), importadoEm: serverTimestamp(), importadoPor: eu() }, { merge: true });
+  return Object.fromEntries(CHAVES_ABAS.map((k) => [k, abas[k].linhas.length]));
+}
+
+/** Troca a base inteira por "abas" ({ aba: { linhas: [{ id, ordem, valores, logoOrg? }] } }). Só ADMIN. */
+async function substituirBase(abas, acao) {
   const ops = [];
   for (const k of CHAVES_ABAS) {
-    const novos = new Set(abas[k].linhas.map((l) => l.id));
+    const linhas = abas[k]?.linhas || [];
+    const novos = new Set(linhas.map((l) => l.id));
     const atuais = await getDocs(colAba(k));
     atuais.docs.filter((d) => !novos.has(d.id)).forEach((d) => ops.push((b) => b.delete(d.ref)));
-    abas[k].linhas.forEach((l) => ops.push((b) => b.set(doc(colAba(k), l.id), { ordem: l.ordem, valores: l.valores, atualizadoEm: serverTimestamp(), atualizadoPor: eu() }, { mergeFields: ['ordem', 'valores', 'atualizadoEm', 'atualizadoPor'] })));
+    linhas.forEach((l) => {
+      const dados = { ordem: l.ordem, valores: l.valores, atualizadoEm: serverTimestamp(), atualizadoPor: eu() };
+      const campos = ['ordem', 'valores', 'atualizadoEm', 'atualizadoPor'];
+      if (l.logoOrg !== undefined) { dados.logoOrg = l.logoOrg; campos.push('logoOrg'); }
+      ops.push((b) => b.set(doc(colAba(k), l.id), dados, { mergeFields: campos }));
+    });
   }
   // Cada lote marca hos/planilha.importandoEm: é o que libera o ADMIN de gravar log por linha (o log é um só, no fim).
   for (let i = 0; i < ops.length; i += 399) {
@@ -197,9 +237,37 @@ export async function importarDaPlanilha() {
     ops.slice(i, i + 399).forEach((f) => f(b));
     await b.commit();
   }
-  await setDoc(refMeta(), { cabecalhos: Object.fromEntries(CHAVES_ABAS.map((k) => [k, abas[k].cabecalho])), importadoEm: serverTimestamp(), importadoPor: eu() }, { merge: true });
-  await addDoc(collection(db, 'hos', 'dados', 'alteracoes'), { aba: '*', linha: '*', acao: 'importação da planilha', antes: {}, depois: Object.fromEntries(CHAVES_ABAS.map((k) => [k, abas[k].linhas.length])), por: eu(), em: serverTimestamp() });
-  return Object.fromEntries(CHAVES_ABAS.map((k) => [k, abas[k].linhas.length]));
+  await addDoc(collection(db, 'hos', 'dados', 'alteracoes'), { aba: '*', linha: '*', acao, antes: {}, depois: Object.fromEntries(CHAVES_ABAS.map((k) => [k, (abas[k]?.linhas || []).length])), por: eu(), em: serverTimestamp() });
+}
+
+/* ---------------- Cópia de segurança da base ---------------- */
+const VERSAO_COPIA = 1;
+/** Lê a base inteira direto do Firebase (não da tela) e devolve o objeto da cópia. */
+export async function copiaDaBase() {
+  const abas = {};
+  for (const k of CHAVES_ABAS) {
+    const s = await getDocs(colAba(k));
+    abas[k] = s.docs.map((d) => {
+      const x = d.data();
+      return { id: d.id, ordem: x.ordem ?? 0, valores: x.valores || {}, ...(x.logoOrg ? { logoOrg: x.logoOrg } : {}) };
+    }).sort((a, b) => a.ordem - b.ordem);
+  }
+  return { tipo: 'high-os-base', versao: VERSAO_COPIA, geradoEm: new Date().toISOString(), geradoPor: eu(), abas };
+}
+/** Confere o arquivo de cópia antes de restaurar. Devolve as contagens por aba. */
+export function validarCopia(c) {
+  if (!c || c.tipo !== 'high-os-base' || c.versao !== VERSAO_COPIA || typeof c.abas !== 'object') throw new Error('Este arquivo não é uma cópia da base do High OS.');
+  for (const k of CHAVES_ABAS) {
+    const l = c.abas[k];
+    if (!Array.isArray(l) || l.some((x) => !x || typeof x.id !== 'string' || !/^[\w.-]{1,120}$/.test(x.id) || typeof x.valores !== 'object')) throw new Error(`A aba ${k} da cópia está incompleta ou corrompida.`);
+  }
+  if (!c.abas.cadastro.length) throw new Error('A cópia não tem nenhum group no cadastro. Nada foi alterado.');
+  return Object.fromEntries(CHAVES_ABAS.map((k) => [k, c.abas[k].length]));
+}
+export async function restaurarCopia(c) {
+  const contagem = validarCopia(c);
+  await substituirBase(Object.fromEntries(CHAVES_ABAS.map((k) => [k, { linhas: c.abas[k] }])), `restauração da cópia de ${String(c.geradoEm || '').slice(0, 16).replace('T', ' ')}`);
+  return contagem;
 }
 
 /** O que a planilha tem hoje (cabeçalho e, por célula, se é fórmula ou tem valor). */

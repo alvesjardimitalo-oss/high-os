@@ -50,3 +50,14 @@ test('presença vira um documento por dia, com as horas dentro', () => {
   assert.deepEqual(dias['2026-11-23'].organizacoes.Armas05, { media: 11.9, pico: 27, parcial: false });
   assert.deepEqual(dias['2026-11-24'].organizacoes.Lavagem01.horas['00'], { media: 1, pico: 2, parcial: true });
 });
+
+test('coletor relê só as semanas que faltam e as duas mais recentes', async () => {
+  const { semanasParaLer, emLotesDeGravacao } = await import('../coletor/montar.mjs');
+  const todas = ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02'].map((de) => ({ de }));
+  const ler = (g) => semanasParaLer(todas, g).map((s) => s.de);
+  assert.deepEqual(ler([]), todas.map((s) => s.de), 'primeira coleta: todas');
+  assert.deepEqual(ler(todas.map((s) => s.de)), ['2026-10-26', '2026-11-02'], 'com tudo gravado: só as duas últimas');
+  assert.deepEqual(ler(['2026-10-05', '2026-10-19', '2026-10-26', '2026-11-02']), ['2026-10-12', '2026-10-26', '2026-11-02'], 'buraco no meio é relido');
+  const lotes = emLotesDeGravacao(Array.from({ length: 950 }, (_, i) => i));
+  assert.deepEqual(lotes.map((l) => l.length), [400, 400, 150]);
+});
