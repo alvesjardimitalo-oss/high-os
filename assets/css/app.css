@@ -132,7 +132,7 @@ main:focus { outline: none; }
 .painel { background: var(--painel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 20px; box-shadow: var(--sombra); min-width: 0; }
 .painel > h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .painel > h2::before { content: ""; width: 4px; height: 18px; border-radius: 2px; background: var(--acido); box-shadow: 0 0 10px rgba(var(--acido-rgb), .7); flex: none; }
-.painel > h2 > :last-child:not(:first-child) { margin-left: auto; }
+.painel > h2 > :last-child { margin-left: auto; }
 .grade { display: grid; gap: 16px; }
 .g-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .g-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -232,7 +232,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .seg-linha { display: grid; grid-template-columns: 150px 1fr 52px; gap: 12px; align-items: center; font-size: 13px; }
 .seg-linha b { font-weight: 650; white-space: nowrap; font-size: 12.5px; }
 .barra { height: 10px; border-radius: 99px; background: var(--painel-3); overflow: hidden; display: flex; }
-.barra i { display: block; height: 100%; background: var(--acido); }
+.barra i { display: block; height: 100%; background: var(--ok); }
 .barra i.pend { background: var(--alerta); }
 .lista { display: grid; gap: 8px; }
 .item-lista { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--linha); border-radius: 13px; background: var(--bg-2); text-decoration: none; color: inherit; }
@@ -341,7 +341,7 @@ tr.apagado td { opacity: .5; }
 .grade-campos textarea { resize: vertical; }
 .check-campo { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 11px; background: var(--bg-2); border: 1px solid var(--linha); font-size: 13px; cursor: pointer; }
 .check-campo input { width: 16px; height: 16px; accent-color: var(--acido); }
-.painel h2 .btn.peq { margin-left: 6px; vertical-align: middle; }
+.painel h2 .btn.peq { vertical-align: middle; }
 /* Métricas: group livre com presença aparece apagado */
 tr.met-livre td { opacity: .55; }
 
