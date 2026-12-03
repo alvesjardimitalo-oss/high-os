@@ -10,6 +10,7 @@ Painel da staff do Ilegal do High Roleplay. Sistema refeito do zero em novembro 
   - Cada aba fica em `hos/planilha/{aba}/{linha}` (`{ ordem, valores }`); cabeçalhos e datas em `hos/planilha`. Leitura em tempo real para todos.
   - Entrega e recolhimento atualizam o cadastro na hora; a staff edita cadastro, conferência, VIPs e histórico pelas telas. Toda alteração vai para `hos/dados/alteracoes` (antes/depois, quem, quando).
   - **O log é obrigatório:** as regras só aceitam gravar uma linha se o log for criado na mesma operação (`logId`). Na importação da planilha o ADMIN grava um log único.
+  - **Avisos no Discord pelo intermediário:** a staff não lê as webhooks. O painel manda o aviso para um Google Apps Script (`apps-script/avisos-discord/`), que confere o login e o papel da pessoa, bloqueia menções, limita envios e publica. Instalação no `LEIAME.md` dessa pasta.
   - **Usuários:** mudanças de usuário também vão para o log, e as regras impedem o ADMIN logado de tirar o próprio acesso, se desativar ou se excluir. A edição sempre mostra o papel atual da pessoa (inclusive `RH_*`).
   - **Cópia de segurança:** em Configurações, *Baixar cópia da base* salva tudo num `.json`; *Restaurar cópia…* volta a base para aquele arquivo. Importar da planilha e restaurar baixam antes uma cópia da base atual.
   - **Entrega e recolhimento em transação:** o cadastro é gravado primeiro, só se ninguém tiver mexido no group desde que a tela abriu; depois sai o aviso no Discord. Se o Discord recusar, o cadastro volta ao que era (com log).

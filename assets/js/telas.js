@@ -1,14 +1,14 @@
 // HIGH OS — telas. Os dados das facções vêm do Firebase (base.js); a planilha só recebe cópia pelo ADMIN.
-import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar } from './ui.js?v=1.6.1';
-import { SEGMENTOS, IMAGENS_MN } from './dados.js?v=1.6.1';
-import * as nuvem from './nuvem.js?v=1.6.1';
-import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js?v=1.6.1';
-import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js?v=1.6.1';
-import { avisoBase } from './app.js?v=1.6.1';
-import { imagemSegmento } from './segmentos-icons.js?v=1.6.1';
-import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js?v=1.6.1';
-import { acompanharMetricas } from './metricas-sync.js?v=1.6.1';
-import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento, opcoesPapel, bloqueioUsuario } from './base.js?v=1.6.1';
+import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar } from './ui.js?v=1.6.2';
+import { SEGMENTOS, IMAGENS_MN } from './dados.js?v=1.6.2';
+import * as nuvem from './nuvem.js?v=1.6.2';
+import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js?v=1.6.2';
+import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js?v=1.6.2';
+import { avisoBase } from './app.js?v=1.6.2';
+import { imagemSegmento } from './segmentos-icons.js?v=1.6.2';
+import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js?v=1.6.2';
+import { acompanharMetricas } from './metricas-sync.js?v=1.6.2';
+import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento, opcoesPapel, bloqueioUsuario } from './base.js?v=1.6.2';
 
 const semDados = (el) => {
   el.innerHTML = avisoBase() || '<div class="painel vazio">Carregando a base…</div>';
@@ -349,8 +349,9 @@ export async function avisos({ el, estado, params }) {
   const b = estado.base;
   const podeEnviar = estado.perfil.staff;
   let tipo = params.get('tipo') === 'recolhimento' ? 'recolhimento' : 'entrega';
-  let webhooks = {};
-  try { webhooks = await nuvem.lerWebhooks(); } catch { webhooks = {}; }
+  let intermediario = '';
+  try { intermediario = (await nuvem.lerConfigAvisos()).intermediario || ''; } catch { intermediario = ''; }
+  const configurado = nuvem.intermediarioValido(intermediario);
   const hoje = new Date();
   const dataBR = hoje.toLocaleDateString('pt-BR'), horaBR = hoje.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const groups = b?.faccoes || [];
@@ -407,8 +408,7 @@ export async function avisos({ el, estado, params }) {
   const previa = () => {
     const a = aviso();
     $('#previa', el).innerHTML = `<div class="previa"><h4>${esc(a.embed.title)}</h4><pre>${esc(a.embed.description)}</pre><img src="${esc(a.embed.image.url)}" alt=""><footer>${esc(a.embed.footer.text)}</footer></div>`;
-    const url = webhooks[tipo];
-    $('#destino', el).innerHTML = url ? `Vai para a webhook de <b>${tipo === 'entrega' ? 'entregas' : 'recolhimentos'}</b> configurada.` : `<span style="color:var(--alerta)">Webhook de ${tipo === 'entrega' ? 'entregas' : 'recolhimentos'} não configurada.</span> ${estado.perfil.admin ? '<a href="#/config">Configurar</a>' : 'Peça ao administrador.'}`;
+    $('#destino', el).innerHTML = configurado ? `Vai para o canal de <b>${tipo === 'entrega' ? 'entregas' : 'recolhimentos'}</b> pelo intermediário dos avisos.` : `<span style="color:var(--alerta)">Intermediário dos avisos não configurado.</span> ${estado.perfil.admin ? '<a href="#/config">Configurar</a>' : 'Peça ao administrador.'}`;
   };
   const trocarTipo = (t) => {
     tipo = t;
@@ -423,8 +423,7 @@ export async function avisos({ el, estado, params }) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     if (!form.group.value) return toast('Escolha o group.', 'erro');
-    const url = webhooks[tipo];
-    if (!webhookValida(url)) return toast('A webhook deste aviso não está configurada.', 'erro');
+    if (!configurado) return toast('O intermediário dos avisos não está configurado. Peça ao administrador.', 'erro');
     const d = dados();
     const recolher = tipo === 'recolhimento';
     // O que muda no cadastro (Firebase). Entrega: bloqueia facção que já ocupa outro Group.
@@ -448,8 +447,7 @@ export async function avisos({ el, estado, params }) {
     }
     // 2) Aviso no Discord. Se o Discord recusar, o cadastro volta ao que era (com log).
     try {
-      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpoWebhook(aviso())) });
-      if (!r.ok) throw new Error('O Discord recusou (HTTP ' + r.status + ').');
+      await nuvem.publicarAviso(intermediario, tipo, corpoWebhook(aviso()));
     } catch (err) {
       let desfeito = !mudaCadastro;
       if (mudaCadastro) {
@@ -709,7 +707,7 @@ const valorLog = (a, estado) => {
   return l ? valor(l, ABAS[a.aba]?.chave || 'Group') || valor(l, 'Group') : a.linha;
 };
 export async function config({ el, estado }) {
-  const [w, usuarios, alteracoes] = await Promise.all([nuvem.lerWebhooks().catch(() => ({})), nuvem.listarUsuarios().catch(() => []), nuvem.ultimasAlteracoes(15).catch(() => [])]);
+  const [w, usuarios, alteracoes, cfgAvisos] = await Promise.all([nuvem.lerWebhooks().catch(() => ({})), nuvem.listarUsuarios().catch(() => []), nuvem.ultimasAlteracoes(15).catch(() => []), nuvem.lerConfigAvisos().catch(() => ({}))]);
   const meta = estado.meta || {};
   const quando = (t, por) => (t?.toDate ? `${t.toDate().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${por ? ' · ' + esc(por) : ''}` : '<span class="fraco">nunca</span>');
   const contagem = Object.entries(ABAS).map(([k, a]) => `<span class="selo">${esc(a.rotulo)} · ${(estado.abas?.[k]?.linhas || []).length}</span>`).join(' ');
@@ -731,7 +729,12 @@ export async function config({ el, estado }) {
     </section>
     <div class="grade g-2">
       <section class="painel"><h2>Webhooks dos avisos</h2>
-        <p class="muted" style="margin-top:-6px">Os endereços ficam guardados no Firebase, fora do código público. Só a staff logada consegue ler.</p>
+        <p class="muted" style="margin-top:-6px">Só o ADMIN e o intermediário (Apps Script) leem estes endereços. A staff publica pelo intermediário, sem ver as webhooks.</p>
+        <form id="f-intermediario" style="margin-bottom:14px">
+          <label class="campo"><span>Endereço do intermediário (Apps Script)</span><input name="intermediario" type="url" value="${esc(cfgAvisos.intermediario || '')}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit">Salvar endereço</button><button class="btn sec" type="button" id="testar-intermediario">Testar conexão</button></div>
+          <p class="fraco" style="font-size:12px;margin:8px 0 0">Como instalar: <code>apps-script/avisos-discord/LEIAME.md</code> no repositório. O teste confere o seu login e a permissão, sem publicar nada.</p>
+        </form>
         <form id="f-hooks">
           <label class="campo"><span>Webhook de entregas</span><input name="entrega" type="url" value="${esc(w.entrega || '')}" placeholder="https://discord.com/api/webhooks/…"></label>
           <label class="campo"><span>Webhook de recolhimentos</span><input name="recolhimento" type="url" value="${esc(w.recolhimento || '')}" placeholder="https://discord.com/api/webhooks/…"></label>
@@ -789,6 +792,20 @@ export async function config({ el, estado }) {
       toast(`Planilha atualizada.${falta.length ? ' Colunas que não existem na planilha e ficaram de fora — ' + falta.join(' / ') : ''}`, falta.length ? 'erro' : '');
     } catch (err) { toast('Não enviou: ' + (err.message || err), 'erro'); }
     config({ el, estado });
+  };
+  $('#f-intermediario', el).onsubmit = async (e) => {
+    e.preventDefault();
+    const url = e.target.intermediario.value.trim();
+    if (url && !nuvem.intermediarioValido(url)) return toast('O endereço precisa ser o da implantação do Apps Script, terminando em /exec.', 'erro');
+    try { await nuvem.salvarConfigAvisos({ intermediario: url }); toast('Endereço salvo.'); } catch (err) { toast('Erro: ' + err.message, 'erro'); }
+  };
+  $('#testar-intermediario', el).onclick = async (e) => {
+    const url = $('#f-intermediario', el).intermediario.value.trim();
+    if (!nuvem.intermediarioValido(url)) return toast('Cole o endereço do Apps Script (termina em /exec).', 'erro');
+    e.target.disabled = true;
+    try { const r = await nuvem.testarIntermediario(url); toast(`Intermediário OK: ${r.email} pode publicar (${r.papel}).`); }
+    catch (err) { toast('Teste falhou: ' + (err.message || err), 'erro'); }
+    e.target.disabled = false;
   };
   $('#f-hooks', el).onsubmit = async (e) => {
     e.preventDefault();
