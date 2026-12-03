@@ -35,6 +35,11 @@ export function valor(linha, coluna) {
   const k = Object.keys(v).find((c) => igual(c, coluna));
   return k ? v[k] ?? '' : '';
 }
+/** Colunas em que a linha no Firebase (valores) já não bate com o que a tela usou (antes). */
+export function colunasAlteradas(valores, antes) {
+  const linha = { valores: valores || {} };
+  return Object.keys(antes || {}).filter((c) => String(valor(linha, c) ?? '').trim() !== String(antes[c] ?? '').trim());
+}
 /** Nome exato da coluna no cabeçalho (ou o próprio nome, se não existir). */
 export const colunaReal = (cabecalho, coluna) => (cabecalho || []).find((c) => igual(c, coluna)) || coluna;
 

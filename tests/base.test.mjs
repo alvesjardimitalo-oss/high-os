@@ -95,3 +95,11 @@ test('exportação: fórmulas voltam, valores do sistema, sobras limpas', () => 
   const conf = planoExportacao('conferencia', a.conferencia, { cabecalho: ['GROUP', 'Conferido'], linhas: [[V, V]] });
   assert.deepEqual(conf.dados[1].values, [[true]], 'TRUE vira caixa marcada');
 });
+
+test('entrega só grava se a linha ainda estiver como a tela mostrou', async () => {
+  const { colunasAlteradas } = await import('../assets/js/base.js');
+  const antes = { 'ASSUMIDO': 'NÃO', 'NOME DA FACÇÃO': '' };
+  assert.deepEqual(colunasAlteradas({ ASSUMIDO: 'NÃO', 'NOME DA FACÇÃO': '' }, antes), []);
+  assert.deepEqual(colunasAlteradas({ assumido: 'NÃO ', 'NOME DA FACÇÃO': '' }, antes), [], 'cabeçalho com outra grafia e espaço sobrando não contam');
+  assert.deepEqual(colunasAlteradas({ ASSUMIDO: 'SIM', 'NOME DA FACÇÃO': 'EGITO' }, antes), ['ASSUMIDO', 'NOME DA FACÇÃO']);
+});

@@ -17,7 +17,8 @@ service cloud.firestore {
 
     // ---------- identidade ----------
     function signedIn() {
-      return request.auth != null && request.auth.token.email != null;
+      return request.auth != null && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
     }
     function myEmail() {
       return request.auth.token.email.lower();
@@ -71,21 +72,53 @@ service cloud.firestore {
       allow read: if activeUser();
       allow write: if isAdmin();
     }
-    // hos/planilha/{aba}/{linha}: { ordem, valores: { coluna: texto }, atualizadoEm, atualizadoPor }
+    // hos/planilha/{aba}/{linha}: { ordem, valores: { coluna: texto }, atualizadoEm, atualizadoPor, logId, logoOrg? }
+    // Toda gravação precisa criar o log em hos/dados/alteracoes NA MESMA operação:
+    // logId aponta para ele, e o log tem de ser desta linha e deste instante (em == request.time).
+    function caminhoLog(id) {
+      return /databases/$(database)/documents/hos/dados/alteracoes/$(id);
+    }
+    function logDestaOperacao(id, aba, linha) {
+      return id is string && id.size() > 0 && id.size() <= 120
+        && existsAfter(caminhoLog(id))
+        && getAfter(caminhoLog(id)).data.aba == aba
+        && getAfter(caminhoLog(id)).data.linha == linha
+        && getAfter(caminhoLog(id)).data.em == request.time;
+    }
+    // Importação da planilha (só ADMIN): cada lote marca hos/planilha.importandoEm com o mesmo
+    // instante; nesse lote as linhas dispensam log individual (há um log único da importação).
+    function importacaoEmAndamento() {
+      return isAdmin()
+        && getAfter(/databases/$(database)/documents/hos/planilha).data.get('importandoEm', null) == request.time;
+    }
+    function linhaValida(aba) {
+      return aba in ['cadastro', 'conferencia', 'groups', 'vips', 'historico']
+        && request.resource.data.valores is map
+        && request.resource.data.valores.size() <= 120
+        && request.resource.data.atualizadoPor == myEmail()
+        && (!('logoOrg' in request.resource.data) || request.resource.data.logoOrg == null
+            || (request.resource.data.logoOrg is map
+                && request.resource.data.logoOrg.get('imagem', '') is string
+                && request.resource.data.logoOrg.get('imagem', '').size() <= 120000));
+    }
     match /hos/planilha/{aba}/{linha} {
       allow read: if activeUser();
-      allow create, update: if isStaff()
-                            && aba in ['cadastro', 'conferencia', 'groups', 'vips', 'historico']
-                            && request.resource.data.valores is map
-                            && request.resource.data.atualizadoPor == myEmail();
-      allow delete: if isAdmin();
+      allow create, update: if isStaff() && linhaValida(aba)
+                            && (logDestaOperacao(request.resource.data.get('logId', ''), aba, linha) || importacaoEmAndamento());
+      // Exclusão: log com id previsível "exclusao-{aba}-{linha}-{logId atual ou 'importado'}", criado junto.
+      allow delete: if isAdmin()
+                    && (importacaoEmAndamento()
+                        || (existsAfter(caminhoLog('exclusao-' + aba + '-' + linha + '-' + resource.data.get('logId', 'importado')))
+                            && getAfter(caminhoLog('exclusao-' + aba + '-' + linha + '-' + resource.data.get('logId', 'importado'))).data.em == request.time));
     }
     // Log de toda alteração da base (antes/depois, quem, quando). Ninguém edita o log.
     match /hos/dados/alteracoes/{id} {
       allow read: if activeUser();
       allow create: if isStaff()
                     && request.resource.data.por == myEmail()
-                    && request.resource.data.em == request.time;
+                    && request.resource.data.em == request.time
+                    && request.resource.data.aba is string && request.resource.data.aba.size() <= 40
+                    && request.resource.data.linha is string && request.resource.data.linha.size() <= 120;
       allow update: if false;
       allow delete: if isAdmin();
     }

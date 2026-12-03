@@ -1,0 +1,32 @@
+name: Nova versão (cache dos navegadores)
+# Troca o ?v= da index.html e de todos os imports de assets/js de uma vez.
+# Rode em Actions > "Nova versão" > Run workflow, informando a versão nova (ex.: 1.6.1).
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: 'Versão nova (ex.: 1.6.1)'
+        required: true
+permissions:
+  contents: write
+jobs:
+  versao:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trocar a versão
+        env:
+          VERSAO: ${{ inputs.versao }}
+        run: |
+          set -e
+          echo "$VERSAO" | grep -Eq '^[0-9]+(\.[0-9]+){1,3}$' || { echo "::error::Versão inválida: $VERSAO"; exit 1; }
+          sed -i -E "s#(assets/(css/app\.css|js/app\.js))\?v=[0-9.]+#\1?v=$VERSAO#g" index.html
+          for f in assets/js/*.js; do
+            sed -i -E "s#(from '\./[A-Za-z0-9_.-]+\.js)(\?v=[0-9.]+)?'#\1?v=$VERSAO'#g" "$f"
+          done
+          node --test tests/versao.test.mjs
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Versão ${{ inputs.versao }}" && git push || echo "nada mudou"

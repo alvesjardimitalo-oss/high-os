@@ -9,6 +9,8 @@ Painel da staff do Ilegal do High Roleplay. Sistema refeito do zero em novembro 
 - **Base das facções no Firebase.** O High OS é a fonte dos dados (cadastro, conferência, base de groups, catálogo de VIPs e histórico).
   - Cada aba fica em `hos/planilha/{aba}/{linha}` (`{ ordem, valores }`); cabeçalhos e datas em `hos/planilha`. Leitura em tempo real para todos.
   - Entrega e recolhimento atualizam o cadastro na hora; a staff edita cadastro, conferência, VIPs e histórico pelas telas. Toda alteração vai para `hos/dados/alteracoes` (antes/depois, quem, quando).
+  - **O log é obrigatório:** as regras só aceitam gravar uma linha se o log for criado na mesma operação (`logId`). Na importação da planilha o ADMIN grava um log único.
+  - **Entrega e recolhimento em transação:** o cadastro é gravado primeiro, só se ninguém tiver mexido no group desde que a tela abriu; depois sai o aviso no Discord. Se o Discord recusar, o cadastro volta ao que era (com log).
   - Colunas que na planilha são fórmula (segmento, QG, status, VIPs da conferência) são calculadas pelo sistema (`assets/js/base.js`).
   - **Planilha só por botão (ADMIN), em Configurações:** *Importar da planilha* (migração; substitui a base) e *Enviar para a planilha* (copia a base para a planilha mantendo as fórmulas e refazendo as que sumiram). O Google pede a permissão de edição só nessa hora.
   - Regras novas em `firestore.rules` (publicar no Console antes de usar).
@@ -37,6 +39,9 @@ firestore.rules            regras do projeto high-os (inclui o bloco /ti do Íta
 coletor/                   coletor de métricas (Node, roda no PC do administrador)
 tests/                     node --test tests/*.test.mjs
 ```
+
+## Versão (cache dos navegadores)
+Todos os módulos de `assets/js/` são importados com o mesmo `?v=` da `index.html` (o teste `tests/versao.test.mjs` confere). Para lançar uma versão nova, rode **Actions › Nova versão › Run workflow** com o número novo: ele troca em todos os arquivos de uma vez.
 
 ## Verificar antes de publicar
 ```
