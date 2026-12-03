@@ -1,14 +1,14 @@
 // HIGH OS — telas. Os dados das facções vêm do Firebase (base.js); a planilha só recebe cópia pelo ADMIN.
-import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar } from './ui.js?v=1.6.2';
-import { SEGMENTOS, IMAGENS_MN } from './dados.js?v=1.6.2';
-import * as nuvem from './nuvem.js?v=1.6.2';
-import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js?v=1.6.2';
-import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js?v=1.6.2';
-import { avisoBase } from './app.js?v=1.6.2';
-import { imagemSegmento } from './segmentos-icons.js?v=1.6.2';
-import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js?v=1.6.2';
-import { acompanharMetricas } from './metricas-sync.js?v=1.6.2';
-import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento, opcoesPapel, bloqueioUsuario } from './base.js?v=1.6.2';
+import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar, ICONES } from './ui.js?v=1.7.0';
+import { SEGMENTOS, IMAGENS_MN } from './dados.js?v=1.7.0';
+import * as nuvem from './nuvem.js?v=1.7.0';
+import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js?v=1.7.0';
+import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js?v=1.7.0';
+import { avisoBase } from './app.js?v=1.7.0';
+import { imagemSegmento } from './segmentos-icons.js?v=1.7.0';
+import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js?v=1.7.0';
+import { acompanharMetricas } from './metricas-sync.js?v=1.7.0';
+import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento, opcoesPapel, bloqueioUsuario } from './base.js?v=1.7.0';
 
 const semDados = (el) => {
   el.innerHTML = avisoBase() || '<div class="painel vazio">Carregando a base…</div>';
@@ -154,12 +154,12 @@ export function faccoes({ el, estado, params }) {
       && (!filtroFac.situacao || (filtroFac.situacao === 'livre' ? !f.assumido : filtroFac.situacao === 'pendente' ? f.assumido && !f.completo : f.assumido))
       && (!t || norm([f.group, f.faccao, f.qg, f.lider].join(' ')).includes(t)));
     const card = (f) => `<a class="fac ${classeSeg(f.segmento)} ${f.assumido ? '' : 'livre'}" href="#/faccao/${encodeURIComponent(f.group)}">
-      <div class="topo-fac"><img class="fac-logo" src="${esc(logoDaFaccao(linhaDe(estado, 'cadastro', f.group), f.faccao))}" alt="Logo ${esc(f.faccao || 'High')}" loading="lazy"><span class="grp">${esc(f.group)}</span>${seloSituacao(f)}</div>
+      <div class="topo-fac"><img class="fac-logo" src="${esc(logoDaFaccao(linhaDe(estado, 'cadastro', f.group), f.faccao))}" alt="Logo ${esc(f.faccao || 'High')}" width="48" height="48" loading="lazy" decoding="async"><span class="grp">${esc(f.group)}</span>${seloSituacao(f)}</div>
       <div><h3>${esc(f.faccao || 'Group livre')}</h3><div class="qg">${esc(f.qg)}</div></div>
       ${f.vips.length ? `<div class="linha-vips">${f.vips.map(seloVip).join('')}</div>` : ''}
       <div class="rod"><span><span class="ponto-seg"></span>${esc(f.segmento)}</span><span>${esc(f.lider ? f.lider.split(' - ').slice(1).join(' - ') || f.lider : f.assumido ? 'sem líder' : '')}</span></div></a>`;
     $('#cartoes', el).innerHTML = agruparFaccoes(lista, SEGMENTOS).map(({ segmento, faccoes }) =>
-      `<details class="fac-segmento fac-arvore ${classeSeg(segmento)}" data-segmento="${esc(segmento)}" ${(t || filtroFac.segmento || segmentosAbertos.get(segmento) !== false) ? 'open' : ''}><summary class="segmento-raiz"><span class="segmento-ilustracao">${imagemSegmento(segmento)}</span><span class="segmento-titulo"><strong>${esc(segmento)}</strong><small>${faccoes.length} groups · ${faccoes.filter(f => f.assumido).length} ocupados</small></span><span class="segmento-seta" aria-hidden="true">⌄</span></summary><div class="segmento-ramos"><div class="cartoes">${faccoes.map(card).join('')}</div></div></details>`
+      `<details class="fac-segmento fac-arvore ${classeSeg(segmento)}" data-segmento="${esc(segmento)}" ${(t || filtroFac.segmento || segmentosAbertos.get(segmento) !== false) ? 'open' : ''}><summary class="segmento-raiz"><span class="segmento-ilustracao">${imagemSegmento(segmento)}</span><span class="segmento-titulo"><strong>${esc(segmento)}</strong><small>${faccoes.length} groups · ${faccoes.filter(f => f.assumido).length} ocupados</small></span><span class="segmento-seta" aria-hidden="true">${ICONES.seta}</span></summary><div class="segmento-ramos"><div class="cartoes">${faccoes.map(card).join('')}</div></div></details>`
     ).join('') || '<div class="painel vazio">Nenhum group com esses filtros.</div>';
     el.querySelectorAll('.fac-arvore').forEach(sec => sec.ontoggle = () => { if (sec.isConnected) segmentosAbertos.set(sec.dataset.segmento, sec.open); });
     $('#contagem', el).textContent = `${lista.length} de ${b.faccoes.length}`;
@@ -319,7 +319,7 @@ export function economia({ el, estado }) {
   const ativos = (bl) => bl.itens.filter((i) => i.status !== 'inativo').length;
   const quando = m.atualizadoEm ? new Date(m.atualizadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
   const linha = (i) => `<tr class="${i.status === 'inativo' ? 'apagado' : ''}">
-    <td><div class="item-eco">${i.imagem ? `<img src="${esc(IMAGENS_MN + i.imagem)}" alt="" loading="lazy" data-img>` : '<span class="sem-img"></span>'}
+    <td><div class="item-eco">${i.imagem ? `<img src="${esc(IMAGENS_MN + i.imagem)}" alt="" width="40" height="40" loading="lazy" decoding="async" data-img>` : '<span class="sem-img"></span>'}
       <div><b>${esc(i.nome)}</b>${i.destaque ? ' <span class="selo acido">Destaque</span>' : ''}${SELO_STATUS[i.status] ? ` <span class="selo ${SELO_STATUS[i.status][0]}">${SELO_STATUS[i.status][1]}</span>` : ''}${i.obs ? `<br><small class="muted">${esc(i.obs)}</small>` : ''}</div></div></td>
     <td class="num">${i.parceria != null ? moeda(i.parceria) : '<span class="fraco">a definir</span>'}</td>
     <td class="num">${i.pista != null ? moeda(i.pista) : '<span class="fraco">a definir</span>'}${i.parceria && i.pista ? `<span class="dif">+${Math.round((i.pista / i.parceria - 1) * 100)}%</span>` : ''}</td></tr>`;

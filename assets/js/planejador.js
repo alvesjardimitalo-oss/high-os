@@ -3,8 +3,8 @@
 //  - a ponte window.HighOSMissionCloud, que o módulo usa para ler/gravar zonas no Firebase;
 //  - a montagem da tela, numa área que NÃO é destruída ao trocar de tela (o Leaflet
 //    fica preso aos elementos onde nasceu).
-import * as nuvem from './nuvem.js?v=1.6.2';
-import { $ } from './ui.js?v=1.6.2';
+import * as nuvem from './nuvem.js?v=1.7.0';
+import { $ } from './ui.js?v=1.7.0';
 
 let carregando = null, ultimaLeitura = null, ultimaEm = 0;
 
@@ -103,7 +103,7 @@ async function carregar() {
   if (window.HighMissionPlanner) return;
   carregarMemoriaCds();
   carregarQgs(estadoPlanejador);
-  ['assets/vendor/leaflet/leaflet.css', 'assets/mission-planner.css?v=12.18.0', 'assets/mission-planner-nav.css?v=12.8.0', 'assets/planejador-v15.css?v=15.0.0', 'assets/css/planejador-tema.css?v=1.2.0'].forEach(estilo);
+  ['assets/vendor/leaflet/leaflet.css', 'assets/mission-planner.css?v=12.18.0', 'assets/mission-planner-nav.css?v=12.8.0', 'assets/planejador-v15.css?v=15.0.0', 'assets/css/planejador-tema.css?v=1.3.0'].forEach(estilo);
   const html = await fetch('assets/planejador.html?v=1.0.0').then((r) => { if (!r.ok) throw new Error('planejador.html HTTP ' + r.status); return r.text(); });
   const area = document.createElement('div');
   area.id = 'area-planejador'; area.hidden = true; area.innerHTML = html;

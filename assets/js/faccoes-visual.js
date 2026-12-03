@@ -1,6 +1,7 @@
-import { normCol } from './base.js?v=1.6.2';
+import { normCol } from './base.js?v=1.7.0';
 
-export const LOGO_HIGH = 'assets/high_logo.png';
+// Versão pequena (WebP, ~5 KB) da logo da High: aparece em todos os cards sem logo própria.
+export const LOGO_HIGH = 'assets/high_logo-224.webp';
 export function logoDaFaccao(linha, faccao) {
   const foto = linha?.logoOrg;
   return faccao && foto?.faccao === normCol(faccao)
