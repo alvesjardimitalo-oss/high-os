@@ -1,4 +1,4 @@
-import { normCol } from './base.js?v=1.8.0';
+import { normCol } from './base.js?v=1.8.1';
 
 // Versão pequena (WebP, ~5 KB) da logo da High: aparece em todos os cards sem logo própria.
 export const LOGO_HIGH = 'assets/high_logo-224.webp';

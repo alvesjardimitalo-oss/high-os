@@ -1,14 +1,14 @@
 // HIGH OS — telas. Os dados das facções vêm do Firebase (base.js); a planilha só recebe cópia pelo ADMIN.
-import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar, ICONES } from './ui.js?v=1.8.0';
-import { SEGMENTOS, IMAGENS_MN } from './dados.js?v=1.8.0';
-import * as nuvem from './nuvem.js?v=1.8.0';
-import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js?v=1.8.0';
-import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js?v=1.8.0';
-import { avisoBase } from './app.js?v=1.8.0';
-import { imagemSegmento } from './segmentos-icons.js?v=1.8.0';
-import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js?v=1.8.0';
-import { acompanharMetricas } from './metricas-sync.js?v=1.8.0';
-import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento, opcoesPapel, bloqueioUsuario } from './base.js?v=1.8.0';
+import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar, ICONES } from './ui.js?v=1.8.1';
+import { SEGMENTOS, IMAGENS_MN } from './dados.js?v=1.8.1';
+import * as nuvem from './nuvem.js?v=1.8.1';
+import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js?v=1.8.1';
+import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js?v=1.8.1';
+import { avisoBase } from './app.js?v=1.8.1';
+import { imagemSegmento } from './segmentos-icons.js?v=1.8.1';
+import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js?v=1.8.1';
+import { acompanharMetricas } from './metricas-sync.js?v=1.8.1';
+import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento, opcoesPapel, bloqueioUsuario } from './base.js?v=1.8.1';
 
 const semDados = (el) => {
   el.innerHTML = avisoBase() || '<div class="painel vazio">Carregando a base…</div>';
