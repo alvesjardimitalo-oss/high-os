@@ -206,6 +206,7 @@ td { padding: 11px 14px; border-bottom: 1px solid var(--linha); vertical-align: 
 tbody tr:nth-child(even) td { background: rgba(255, 255, 255, .012); }
 tbody tr:hover td { background: rgba(var(--acido-rgb), .07); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.dinheiro { color: var(--dinheiro); font-weight: 650; }
 .vazio { padding: 40px 20px; text-align: center; color: var(--texto-3); }
 
 .aviso { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--linha-2); background: var(--painel-2); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; }

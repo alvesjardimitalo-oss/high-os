@@ -321,8 +321,8 @@ export function economia({ el, estado }) {
   const linha = (i) => `<tr class="${i.status === 'inativo' ? 'apagado' : ''}">
     <td><div class="item-eco">${i.imagem ? `<img src="${esc(IMAGENS_MN + i.imagem)}" alt="" width="40" height="40" loading="lazy" decoding="async" data-img>` : '<span class="sem-img"></span>'}
       <div><b>${esc(i.nome)}</b>${i.destaque ? ' <span class="selo acido">Destaque</span>' : ''}${SELO_STATUS[i.status] ? ` <span class="selo ${SELO_STATUS[i.status][0]}">${SELO_STATUS[i.status][1]}</span>` : ''}${i.obs ? `<br><small class="muted">${esc(i.obs)}</small>` : ''}</div></div></td>
-    <td class="num">${i.parceria != null ? moeda(i.parceria) : '<span class="fraco">a definir</span>'}</td>
-    <td class="num">${i.pista != null ? moeda(i.pista) : '<span class="fraco">a definir</span>'}${i.parceria && i.pista ? `<span class="dif">+${Math.round((i.pista / i.parceria - 1) * 100)}%</span>` : ''}</td></tr>`;
+    <td class="num dinheiro">${i.parceria != null ? moeda(i.parceria) : '<span class="fraco">a definir</span>'}</td>
+    <td class="num dinheiro">${i.pista != null ? moeda(i.pista) : '<span class="fraco">a definir</span>'}${i.parceria && i.pista ? `<span class="dif">+${Math.round((i.pista / i.parceria - 1) * 100)}%</span>` : ''}</td></tr>`;
   const desenhar = () => {
     const t = norm(buscaEco);
     const alvo = (t ? blocos.map((bl) => ({ ...bl, itens: bl.itens.filter((i) => norm(i.nome).includes(t)) })) : [blocos[catEco]].filter(Boolean))
@@ -357,7 +357,7 @@ export async function avisos({ el, estado, params }) {
   const groups = b?.faccoes || [];
   const pre = groups.find((f) => f.group === params.get('group'));
 
-  el.innerHTML = cab('Discord · Ilegal', 'Entregas e recolhimentos', 'Monte o aviso, confira a prévia e publique direto no canal pela webhook. Cada envio fica registrado aqui embaixo.') + `
+  el.innerHTML = cab('Discord · Ilegal', 'Entregas e recolhimentos', 'Monte o aviso, confira a prévia e publique no canal do Discord. Cada envio fica registrado aqui embaixo.') + `
     <div class="grade g-2">
       <section class="painel">
         <div class="tipo-aviso"><button data-tipo="entrega">Entrega de organização<small>Group passa para uma facção</small></button><button data-tipo="recolhimento">Recolhimento<small>Facção deixa o group</small></button></div>
