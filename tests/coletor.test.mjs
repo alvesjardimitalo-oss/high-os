@@ -61,3 +61,19 @@ test('coletor relê só as semanas que faltam e as duas mais recentes', async ()
   const lotes = emLotesDeGravacao(Array.from({ length: 950 }, (_, i) => i));
   assert.deepEqual(lotes.map((l) => l.length), [400, 400, 150]);
 });
+
+test('dois PCs: horário da vez e quem coleta', async () => {
+  const { horarioDaVez, decidirVez } = await import('../coletor/montar.mjs');
+  const br = (s) => Date.parse(s + '-03:00');
+  assert.equal(horarioDaVez(br('2026-12-03T14:06:00')), '2026-12-03_1405');
+  assert.equal(horarioDaVez(br('2026-12-03T20:59:00')), '2026-12-03_1605');
+  assert.equal(horarioDaVez(br('2026-12-03T23:30:00')), '2026-12-03_2305');
+  assert.equal(horarioDaVez(br('2026-12-04T08:00:00')), '2026-12-03_2305', 'de madrugada/manhã ainda é a vez das 23:05 da véspera');
+  const agora = br('2026-12-03T14:10:00');
+  assert.equal(decidirVez(null, 'CASA', agora).coletar, true);
+  assert.equal(decidirVez({ pc: 'TRABALHO', status: 'ok' }, 'CASA', agora).coletar, false);
+  assert.equal(decidirVez({ pc: 'TRABALHO', status: 'rodando', inicioMs: agora - 5 * 60e3 }, 'CASA', agora).coletar, false, 'o outro está rodando: pula');
+  assert.equal(decidirVez({ pc: 'TRABALHO', status: 'rodando', inicioMs: agora - 25 * 60e3 }, 'CASA', agora).coletar, true, 'o outro travou: assume');
+  assert.equal(decidirVez({ pc: 'TRABALHO', status: 'erro' }, 'CASA', agora).coletar, true, 'o outro falhou: assume');
+  assert.equal(decidirVez({ pc: 'CASA', status: 'rodando', inicioMs: agora }, 'CASA', agora).coletar, true, 'mesmo PC pode tentar de novo');
+});

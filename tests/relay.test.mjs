@@ -43,3 +43,21 @@ test('corpo fora do formato é recusado e campos estranhos são descartados', ()
   assert.equal(r.username, 'Bot');
   assert.deepEqual(JSON.parse(JSON.stringify(r.embeds)), [{ title: 'T' }]);
 });
+
+test('espelho na planilha: pedido validado, valores seguros e colunas comparadas sem acento', () => {
+  const { validarEspelho, valorCelula, normCol } = ctx;
+  assert.equal(normCol('  Nome da  Facção '), 'NOME DA FACCAO');
+  assert.equal(valorCelula('TRUE'), true);
+  assert.equal(valorCelula('false'), false);
+  assert.equal(valorCelula('=IMPORTXML("http://x")'), "'=IMPORTXML(\"http://x\")");
+  assert.equal(valorCelula(''), '');
+  assert.equal(valorCelula('EGITO'), 'EGITO');
+  const e = validarEspelho({ aba: 'cadastro', op: 'atualizar', chaveValor: 'LAVAGEM02', linhaSugerida: 9, valores: { 'NOME DA FACÇÃO': '', ASSUMIDO: 'NÃO' } });
+  assert.equal(e.aba, 'cadastro');
+  assert.equal(e.linhaSugerida, 9);
+  assert.deepEqual(JSON.parse(JSON.stringify(e.valores)), { 'NOME DA FACÇÃO': '', ASSUMIDO: 'NÃO' });
+  assert.throws(() => validarEspelho({ aba: 'usuarios', op: 'atualizar' }), /Aba/);
+  assert.throws(() => validarEspelho({ aba: 'cadastro', op: 'apagar-tudo' }), /Operação/);
+  const muitas = Object.fromEntries(Array.from({ length: 81 }, (_, i) => ['C' + i, 'x']));
+  assert.throws(() => validarEspelho({ aba: 'cadastro', op: 'atualizar', valores: muitas }), /Colunas/);
+});

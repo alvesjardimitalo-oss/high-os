@@ -129,6 +129,16 @@ service cloud.firestore {
                         || (existsAfter(caminhoLog('exclusao-' + aba + '-' + linha + '-' + resource.data.get('logId', 'importado')))
                             && getAfter(caminhoLog('exclusao-' + aba + '-' + linha + '-' + resource.data.get('logId', 'importado'))).data.em == request.time));
     }
+    // Alterações que não chegaram à planilha (espelho automático). A staff registra; o ADMIN reenvia e apaga.
+    match /hos/dados/espelho/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if isStaff()
+                    && request.resource.data.por == myEmail()
+                    && request.resource.data.em == request.time
+                    && request.resource.data.aba in ['cadastro', 'conferencia', 'groups', 'vips', 'historico']
+                    && request.resource.data.op in ['atualizar', 'nova', 'excluir'];
+      allow update: if false;
+    }
     // Log de toda alteração da base (antes/depois, quem, quando). Ninguém edita o log.
     match /hos/dados/alteracoes/{id} {
       allow read: if activeUser();

@@ -212,6 +212,7 @@ td.dinheiro { color: var(--dinheiro); font-weight: 650; }
 .aviso { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--linha-2); background: var(--painel-2); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; }
 .aviso.alerta { border-color: rgba(var(--alerta-rgb), .35); background: var(--alerta-fundo); }
 .aviso.erro { border-color: rgba(var(--erro-rgb), .35); background: var(--erro-fundo); }
+.aviso.ok { border-color: rgba(var(--ok-rgb), .4); background: var(--ok-fundo); align-items: center; }
 .aviso .acoes { margin-left: auto; }
 
 .toast { position: fixed; right: 20px; bottom: 20px; z-index: 200; background: var(--painel-3); border: 1px solid var(--linha-2); color: var(--texto); padding: 12px 16px; border-radius: 13px; box-shadow: 0 20px 40px -12px rgba(0, 0, 0, .7); animation: sobe .2s ease-out; max-width: min(420px, 90vw); }

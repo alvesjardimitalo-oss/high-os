@@ -4,8 +4,8 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import {
   getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, orderBy, limit, serverTimestamp, deleteDoc, writeBatch, onSnapshot, runTransaction,
 } from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js';
-import { PLANILHAS, FAIXAS, CATALOGO_MN } from './dados.js?v=1.7.0';
-import { CHAVES_ABAS, daMatriz, planoExportacao, idNovo, colunasAlteradas } from './base.js?v=1.7.0';
+import { PLANILHAS, FAIXAS, CATALOGO_MN } from './dados.js?v=1.8.0';
+import { CHAVES_ABAS, daMatriz, planoExportacao, idNovo, colunasAlteradas, normCol } from './base.js?v=1.8.0';
 
 const app = initializeApp({
   apiKey: 'AIzaSyBKtl3rCA9Id1RDMwGch-yi4hxAs83DraU',
@@ -152,6 +152,7 @@ export async function salvarLinha(aba, id, valores, { antes = {}, acao = 'ediç�
   lote.set(doc(colAba(aba), id), { valores, atualizadoEm: serverTimestamp(), atualizadoPor: eu(), logId: log.id }, { merge: true });
   lote.set(log, { aba, linha: id, acao, motivo, antes, depois: valores, por: eu(), em: serverTimestamp() });
   await lote.commit();
+  espelhar(aba, id, 'atualizar', valores, antes);
 }
 /**
  * Entrega e recolhimento: grava só se a linha ainda estiver como a tela mostrou (plano.antes).
@@ -168,6 +169,7 @@ export async function aplicarPlano(aba, plano, { acao, motivo = '' }) {
     t.set(ref, { valores: plano.valores, atualizadoEm: serverTimestamp(), atualizadoPor: eu(), logId: log.id }, { merge: true });
     t.set(log, { aba, linha: plano.id, acao, motivo, antes: plano.antes, depois: plano.valores, por: eu(), em: serverTimestamp() });
   });
+  espelhar(aba, plano.id, 'atualizar', plano.valores, plano.antes);
 }
 /** Linha nova no fim da aba. */
 export async function novaLinha(aba, valores, ordem, { motivo = '' } = {}) {
@@ -177,6 +179,7 @@ export async function novaLinha(aba, valores, ordem, { motivo = '' } = {}) {
   lote.set(doc(colAba(aba), id), { ordem, valores, atualizadoEm: serverTimestamp(), atualizadoPor: eu(), logId: log.id });
   lote.set(log, { aba, linha: id, acao: 'nova linha', motivo, antes: {}, depois: valores, por: eu(), em: serverTimestamp() });
   await lote.commit();
+  espelhar(aba, id, 'nova', valores, {}, ordem);
   return id;
 }
 export async function excluirLinha(aba, id, antes = {}) {
@@ -186,6 +189,7 @@ export async function excluirLinha(aba, id, antes = {}) {
   lote.delete(ref);
   lote.set(refLogExclusao(aba, id, atual.exists() ? atual.data().logId : ''), { aba, linha: id, acao: 'exclusão', antes, depois: {}, por: eu(), em: serverTimestamp() });
   await lote.commit();
+  espelhar(aba, id, 'excluir', {}, antes, atual.exists() ? atual.data().ordem : 0);
 }
 export async function ultimasAlteracoes(n = 40) {
   const s = await getDocs(query(collection(db, 'hos', 'dados', 'alteracoes'), orderBy('em', 'desc'), limit(n)));
@@ -238,6 +242,61 @@ async function substituirBase(abas, acao) {
     await b.commit();
   }
   await addDoc(collection(db, 'hos', 'dados', 'alteracoes'), { aba: '*', linha: '*', acao, antes: {}, depois: Object.fromEntries(CHAVES_ABAS.map((k) => [k, (abas[k]?.linhas || []).length])), por: eu(), em: serverTimestamp() });
+}
+
+/* ---------------- Espelho automático na planilha ----------------
+   O Firebase é a base. Depois de cada gravação, o painel pede ao intermediário (Apps Script,
+   que roda com a conta do dono da planilha) para aplicar a mesma mudança na linha do group.
+   Não trava a tela: se falhar, a mudança fica em hos/dados/espelho para reenviar. */
+const CHAVE_PLANILHA = { cadastro: 'GROUP', conferencia: 'GROUP', groups: 'GROUP', vips: 'PRODUTO', historico: null };
+const colEspelho = () => collection(db, 'hos', 'dados', 'espelho');
+let enderecoCache = null;
+async function enderecoIntermediario() {
+  if (!enderecoCache) { try { enderecoCache = (await lerConfigAvisos()).intermediario || ''; } catch { enderecoCache = ''; } }
+  return enderecoCache;
+}
+const pegar = (obj, col) => { if (!obj || !col) return ''; const k = Object.keys(obj).find((x) => normCol(x) === normCol(col)); return k ? obj[k] : ''; };
+/** Monta e envia um pedido. Lança erro se não chegar à planilha. */
+async function enviarEspelho({ aba, linha, op, valores = {}, antes = {}, ordem = 0 }) {
+  const url = await enderecoIntermediario();
+  if (!intermediarioValido(url)) throw new Error('Intermediário (Apps Script) não configurado.');
+  const atual = op === 'excluir' ? null : (await getDoc(doc(colAba(aba), linha))).data();
+  const chave = CHAVE_PLANILHA[aba];
+  const chaveValor = chave ? String(pegar(antes, chave) || pegar(atual?.valores, chave) || pegar(valores, chave) || '') : '';
+  return chamarIntermediario(url, { tipo: 'planilha', espelho: {
+    aba, op, chaveValor, linhaSugerida: Number(atual?.ordem ?? ordem) || 0,
+    valores: op === 'nova' ? (atual?.valores || valores) : valores,
+  } });
+}
+/** Espelha sem travar quem chamou; se falhar, guarda na fila e avisa a tela. */
+function espelhar(aba, linha, op, valores, antes = {}, ordem = 0) {
+  const pedido = { aba, linha, op, valores, antes, ordem };
+  return enviarEspelho(pedido).then(() => true).catch(async (err) => {
+    const motivo = String(err?.message || err).slice(0, 300);
+    await addDoc(colEspelho(), { ...pedido, erro: motivo, por: eu(), em: serverTimestamp() }).catch(() => {});
+    document.dispatchEvent(new CustomEvent('hos:planilha-pendente', { detail: motivo }));
+    return false;
+  });
+}
+/** Pendências do espelho (só ADMIN lê). */
+export async function pendenciasPlanilha() {
+  const s = await getDocs(query(colEspelho(), orderBy('em', 'asc'), limit(200)));
+  return s.docs.map((d) => ({ id: d.id, ref: d.ref, ...d.data(), em: d.data().em?.toDate?.() || null }));
+}
+/** Reenvia as pendências na ordem em que aconteceram; apaga as que chegarem. */
+export async function reenviarPendencias() {
+  let ok = 0, falhas = 0, ultimoErro = '';
+  for (const p of await pendenciasPlanilha()) {
+    try { await enviarEspelho(p); await deleteDoc(p.ref); ok++; }
+    catch (err) { falhas++; ultimoErro = String(err?.message || err); }
+  }
+  return { ok, falhas, ultimoErro };
+}
+/** Depois de um envio completo da planilha, as pendências ficam velhas: some com elas. */
+export async function limparPendenciasPlanilha() {
+  const s = await getDocs(colEspelho());
+  for (let i = 0; i < s.docs.length; i += 400) { const b = writeBatch(db); s.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
+  return s.size;
 }
 
 /* ---------------- Cópia de segurança da base ---------------- */
@@ -333,7 +392,7 @@ export async function lerConfigAvisos() {
   const s = await getDoc(refConfigAvisos());
   return s.exists() ? s.data() : {};
 }
-export const salvarConfigAvisos = (dados) => setDoc(refConfigAvisos(), { ...dados, atualizadoEm: serverTimestamp(), atualizadoPor: auth.currentUser?.email || '' }, { merge: true });
+export const salvarConfigAvisos = (dados) => { enderecoCache = null; return setDoc(refConfigAvisos(), { ...dados, atualizadoEm: serverTimestamp(), atualizadoPor: auth.currentUser?.email || '' }, { merge: true }); };
 async function chamarIntermediario(url, pedido) {
   const token = await auth.currentUser.getIdToken();
   let r;
