@@ -4,8 +4,8 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import {
   getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, orderBy, limit, serverTimestamp, deleteDoc, writeBatch, onSnapshot, runTransaction,
 } from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js';
-import { PLANILHAS, FAIXAS, CATALOGO_MN } from './dados.js?v=1.8.0';
-import { CHAVES_ABAS, daMatriz, planoExportacao, idNovo, colunasAlteradas, normCol } from './base.js?v=1.8.0';
+import { PLANILHAS, FAIXAS, CATALOGO_MN } from './dados.js?v=1.8.1';
+import { CHAVES_ABAS, daMatriz, planoExportacao, idNovo, colunasAlteradas, normCol } from './base.js?v=1.8.1';
 
 const app = initializeApp({
   apiKey: 'AIzaSyBKtl3rCA9Id1RDMwGch-yi4hxAs83DraU',
