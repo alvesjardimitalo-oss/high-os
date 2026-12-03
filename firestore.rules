@@ -67,10 +67,18 @@ service cloud.firestore {
                     && getAfter(caminhoLog('exclusao-usuarios-' + email + '-' + resource.data.get('logId', 'importado'))).data.em == request.time;
     }
 
-    // ---------- HIGH OS · webhooks dos avisos (endereços ficam fora do código público) ----------
+    // ---------- HIGH OS · webhooks dos avisos (endereços ficam fora do código público e longe da staff) ----------
+    // Só o ADMIN lê. A staff publica pelo intermediário (Apps Script), que lê com a conta do dono do projeto.
     match /hos/config/privado/webhooks {
+      allow read, write: if isAdmin();
+    }
+    // Endereço do intermediário dos avisos (não é segredo: só aceita quem está logado e é staff ativa).
+    match /hos/config/publico/avisos {
       allow read: if isStaff();
-      allow write: if isAdmin();
+      allow write: if isAdmin()
+                   && request.resource.data.get('intermediario', '') is string
+                   && (request.resource.data.get('intermediario', '') == ''
+                       || request.resource.data.intermediario.matches('https://script[.]google[.]com/macros/s/[A-Za-z0-9_-]+/exec'));
     }
 
     // ---------- HIGH OS · registro dos avisos publicados ----------

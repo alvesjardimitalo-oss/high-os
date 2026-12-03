@@ -4,8 +4,8 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import {
   getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, orderBy, limit, serverTimestamp, deleteDoc, writeBatch, onSnapshot, runTransaction,
 } from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js';
-import { PLANILHAS, FAIXAS, CATALOGO_MN } from './dados.js?v=1.6.1';
-import { CHAVES_ABAS, daMatriz, planoExportacao, idNovo, colunasAlteradas } from './base.js?v=1.6.1';
+import { PLANILHAS, FAIXAS, CATALOGO_MN } from './dados.js?v=1.6.2';
+import { CHAVES_ABAS, daMatriz, planoExportacao, idNovo, colunasAlteradas } from './base.js?v=1.6.2';
 
 const app = initializeApp({
   apiKey: 'AIzaSyBKtl3rCA9Id1RDMwGch-yi4hxAs83DraU',
@@ -323,6 +323,36 @@ export async function lerWebhooks() {
   return s.exists() ? s.data() : {};
 }
 export const salvarWebhooks = (dados) => setDoc(refWebhooks(), { ...dados, atualizadoEm: serverTimestamp(), atualizadoPor: auth.currentUser?.email || '' }, { merge: true });
+
+/* Intermediário dos avisos (Apps Script): o painel manda o aviso + o login; ele confere e posta.
+   O endereço dele não é segredo (fica em hos/config/publico/avisos, que a staff lê). As webhooks
+   ficam em hos/config/privado/webhooks, que só o ADMIN e o próprio intermediário leem. */
+const refConfigAvisos = () => doc(db, 'hos', 'config', 'publico', 'avisos');
+export const intermediarioValido = (url) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(url || '').trim());
+export async function lerConfigAvisos() {
+  const s = await getDoc(refConfigAvisos());
+  return s.exists() ? s.data() : {};
+}
+export const salvarConfigAvisos = (dados) => setDoc(refConfigAvisos(), { ...dados, atualizadoEm: serverTimestamp(), atualizadoPor: auth.currentUser?.email || '' }, { merge: true });
+async function chamarIntermediario(url, pedido) {
+  const token = await auth.currentUser.getIdToken();
+  let r;
+  // text/plain evita a checagem prévia (CORS) que o Apps Script não responde.
+  try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...pedido, token }) }); }
+  catch { throw new Error('Não foi possível falar com o intermediário dos avisos. Confira a internet.'); }
+  let j = null;
+  try { j = await r.json(); } catch { /* resposta não é JSON */ }
+  if (!j) throw new Error('O intermediário dos avisos respondeu de um jeito inesperado (HTTP ' + r.status + '). Confira o endereço em Configurações.');
+  if (!j.ok) throw new Error(j.erro || 'O intermediário recusou o aviso.');
+  return j;
+}
+/** Publica o aviso no Discord pelo intermediário. */
+export async function publicarAviso(url, tipo, corpo) {
+  if (!intermediarioValido(url)) throw new Error('O intermediário dos avisos não está configurado. Peça ao administrador.');
+  return chamarIntermediario(url, { tipo, corpo });
+}
+/** Confere login e permissão no intermediário sem publicar nada. */
+export const testarIntermediario = (url) => chamarIntermediario(url, { tipo: 'teste' });
 
 export async function registrarAviso(aviso) {
   return addDoc(collection(db, 'hos', 'dados', 'avisos'), { ...aviso, por: (auth.currentUser?.email || '').toLowerCase(), em: serverTimestamp() });

@@ -19,6 +19,6 @@ jobs:
         run: node --test tests/*.test.mjs
       - name: Nenhuma webhook do Discord no código público
         run: |
-          if grep -rEn "discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]{20,}" --include=*.js --include=*.html --include=*.json --include=*.md .; then
+          if grep -rEn "discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]{20,}" --include=*.js --include=*.gs --include=*.html --include=*.json --include=*.md .; then
             echo "::error::Webhook do Discord encontrada no código. Ela deve ficar só no Firebase (Configurações)."; exit 1
           fi
