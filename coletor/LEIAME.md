@@ -58,3 +58,21 @@ As regras de `hos/metricas` estão em `firestore.rules`: qualquer usuário ativo
 Quando `coletor.mjs` ou `montar.mjs` mudarem no GitHub, baixe os dois arquivos novos (no GitHub, abra o arquivo › botão **Download raw file**) e substitua os da pasta `coletor` do computador. A chave (`chave-servico.json`) e a sessão (`perfil/`) continuam onde estão. Depois rode `npm run testar` para conferir.
 
 Desde a versão de dezembro/2026, o coletor relê no site só as semanas que faltam no Firestore e as duas mais recentes, e grava em lotes de até 400 documentos. A coleta não fica mais lenta com o passar dos meses.
+
+## Dois computadores (trabalho e casa)
+
+O coletor pode ficar instalado nos dois computadores ao mesmo tempo, sem conflito:
+
+- Os dois ficam agendados nos mesmos horários (14:05, 16:05, 21:05 e 23:05).
+- Em cada horário, o **primeiro que rodar trava a vez** (fica registrado em `hos/metricas/vez/{dia_hora}`) e o outro **pula**.
+- Se quem travou falhar, ou ficar parado mais de 20 minutos, o outro **assume** no disparo dele.
+- Se um computador estava desligado na hora, ele roda assim que ligar (o agendador está com "executar assim que possível"); se o outro já coletou aquele horário, ele só pula.
+- A tela de Métricas mostra em "Última leitura" qual computador coletou.
+
+Para instalar no segundo computador, repita a seção **Instalar** nele inteira:
+1. Copie a pasta `coletor` (sem `perfil/` e sem `node_modules/`) e rode `npm install`.
+2. Copie o mesmo `chave-servico.json` do primeiro computador (ou gere outra chave no Firebase).
+3. Rode `npm run login` e entre com o Discord (cada computador tem a sua sessão).
+4. Rode o `agendar.ps1`.
+
+O nome de cada computador aparece nos registros. Para escolher um nome mais claro, crie a variável de ambiente `COLETOR_NOME` (ex.: `TRABALHO` e `CASA`) no Windows: *Configurações › Sistema › Sobre › Configurações avançadas do sistema › Variáveis de Ambiente › Nova (usuário)*.

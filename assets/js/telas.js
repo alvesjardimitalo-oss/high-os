@@ -1,14 +1,14 @@
 // HIGH OS — telas. Os dados das facções vêm do Firebase (base.js); a planilha só recebe cópia pelo ADMIN.
-import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar, ICONES } from './ui.js?v=1.7.0';
-import { SEGMENTOS, IMAGENS_MN } from './dados.js?v=1.7.0';
-import * as nuvem from './nuvem.js?v=1.7.0';
-import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js?v=1.7.0';
-import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js?v=1.7.0';
-import { avisoBase } from './app.js?v=1.7.0';
-import { imagemSegmento } from './segmentos-icons.js?v=1.7.0';
-import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js?v=1.7.0';
-import { acompanharMetricas } from './metricas-sync.js?v=1.7.0';
-import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento, opcoesPapel, bloqueioUsuario } from './base.js?v=1.7.0';
+import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar, ICONES } from './ui.js?v=1.8.0';
+import { SEGMENTOS, IMAGENS_MN } from './dados.js?v=1.8.0';
+import * as nuvem from './nuvem.js?v=1.8.0';
+import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js?v=1.8.0';
+import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js?v=1.8.0';
+import { avisoBase } from './app.js?v=1.8.0';
+import { imagemSegmento } from './segmentos-icons.js?v=1.8.0';
+import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js?v=1.8.0';
+import { acompanharMetricas } from './metricas-sync.js?v=1.8.0';
+import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento, opcoesPapel, bloqueioUsuario } from './base.js?v=1.8.0';
 
 const semDados = (el) => {
   el.innerHTML = avisoBase() || '<div class="painel vazio">Carregando a base…</div>';
@@ -345,6 +345,8 @@ export function economia({ el, estado }) {
 }
 
 /* ================= ENTREGAS E RECOLHIMENTOS ================= */
+/** Último aviso publicado: a tela volta limpa e mostra o resultado no topo. */
+let ultimoAviso = null;
 export async function avisos({ el, estado, params }) {
   const b = estado.base;
   const podeEnviar = estado.perfil.staff;
@@ -357,7 +359,10 @@ export async function avisos({ el, estado, params }) {
   const groups = b?.faccoes || [];
   const pre = groups.find((f) => f.group === params.get('group'));
 
-  el.innerHTML = cab('Discord · Ilegal', 'Entregas e recolhimentos', 'Monte o aviso, confira a prévia e publique no canal do Discord. Cada envio fica registrado aqui embaixo.') + `
+  const resultado = ultimoAviso;
+  ultimoAviso = null;
+  el.innerHTML = cab('Discord · Ilegal', 'Entregas e recolhimentos', 'Monte o aviso, confira a prévia e publique no canal do Discord. Cada envio fica registrado aqui embaixo.') + (resultado ? `
+    <div class="aviso ok" role="status"><span><b>${resultado.tipo === 'recolhimento' ? 'Recolhimento publicado' : 'Entrega publicada'}.</b> ${esc(resultado.group)} ${resultado.tipo === 'recolhimento' ? 'está livre no sistema' : 'agora é de ' + esc(resultado.faccao)}. O Discord recebeu o aviso e a planilha é atualizada em seguida.</span><span class="acoes"><a class="btn peq sec" href="#/faccao/${encodeURIComponent(resultado.group)}">Abrir ficha</a></span></div>` : '') + `
     <div class="grade g-2">
       <section class="painel">
         <div class="tipo-aviso"><button data-tipo="entrega">Entrega de organização<small>Group passa para uma facção</small></button><button data-tipo="recolhimento">Recolhimento<small>Facção deixa o group</small></button></div>
@@ -459,9 +464,9 @@ export async function avisos({ el, estado, params }) {
       return;
     }
     await nuvem.registrarAviso({ tipo, group: d.group, faccao: d.faccao || '', segmento: d.segmento, dados: d, cadastroAtualizado: mudaCadastro, cadastroErro: '' }).catch(() => {});
-    toast(recolher ? `Aviso publicado. ${d.group} livre.` : `Aviso publicado. ${d.group} com ${d.faccao}.`);
-    carregarHistorico();
-    bt.disabled = !podeEnviar;
+    // Tela volta limpa, com o resultado no topo e a lista de groups já atualizada.
+    ultimoAviso = { tipo, group: d.group, faccao: d.faccao || '' };
+    setTimeout(() => avisos({ el, estado, params: new URLSearchParams('tipo=' + tipo) }), 250);
   };
   async function carregarHistorico() {
     try {
@@ -554,7 +559,7 @@ async function desenharMetricas({ el, estado, atual }) {
   const avisoColetor = c.status === 'sessao'
     ? '<div class="aviso erro"><div><b>A sessão do Discord do coletor expirou.</b><br>No computador do administrador, abra o atalho <b>High OS - Login do coletor (Discord)</b> e entre de novo. Os números abaixo são da última leitura boa.</div></div>'
     : c.status === 'erro' ? `<div class="aviso erro"><div><b>A última coleta falhou.</b><br>${esc(c.erro || '')}</div></div>`
-      : !lido || (Date.now() - lido) / 3600000 > 8 ? '<div class="aviso alerta"><div><b>Leitura antiga.</b> O coletor não grava há mais de 8 horas. Confira se o computador do administrador ficou ligado.</div></div>' : '';
+      : !lido || (Date.now() - lido) / 3600000 > 8 ? '<div class="aviso alerta"><div><b>Leitura antiga.</b> O coletor não grava há mais de 8 horas. Confira se pelo menos um dos computadores coletores (trabalho ou casa) está ligado.</div></div>' : '';
 
   if (!semanas.some((s) => s.de === estMet.semana)) estMet.semana = semanas[semanas.length - 1].de;
   let rel = null;
@@ -682,7 +687,7 @@ async function desenharMetricas({ el, estado, atual }) {
     const sel = $('#met-sel-dia', el); if (sel) sel.onchange = (e) => { estMet.dia = e.target.value; desenhar(); };
   };
 
-  el.innerHTML = cab('Relatório semanal · metricas.highrp.net', 'Métricas', `Última leitura: ${lido ? lido.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'} · semanas de segunda a domingo.`, '<button class="btn sec" data-atualizar-metricas title="Reler os dados já coletados no Firebase">Atualizar dados</button><button class="btn sec" id="met-csv">Baixar CSV</button><button class="btn sec" id="met-imprimir">Imprimir</button>') + avisoColetor + `
+  el.innerHTML = cab('Relatório semanal · metricas.highrp.net', 'Métricas', `Última leitura: ${lido ? lido.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}${c.pc ? ' pelo PC ' + esc(c.pc) : ''} · semanas de segunda a domingo.`, '<button class="btn sec" data-atualizar-metricas title="Reler os dados já coletados no Firebase">Atualizar dados</button><button class="btn sec" id="met-csv">Baixar CSV</button><button class="btn sec" id="met-imprimir">Imprimir</button>') + avisoColetor + `
     <div class="filtros">
       <div class="pilulas" id="met-abas">${[['semana', 'Relatório da semana'], ['acomp', 'Acompanhamento semanal'], ['dia', 'Presença por dia']].map(([v, r]) => `<button data-aba="${v}" class="${estMet.aba === v ? 'ativo' : ''}">${r}</button>`).join('')}</div>
       <div class="pilulas" id="met-semanas">${[...semanas].reverse().map((s) => `<button data-sem="${s.de}" class="${estMet.semana === s.de ? 'ativo' : ''}">${rotuloSemana(s)}${s.parcial ? ' · atual' : s.inicioAcompanhamento ? ' · início' : ''}</button>`).join('')}</div>
@@ -707,23 +712,23 @@ const valorLog = (a, estado) => {
   return l ? valor(l, ABAS[a.aba]?.chave || 'Group') || valor(l, 'Group') : a.linha;
 };
 export async function config({ el, estado }) {
-  const [w, usuarios, alteracoes, cfgAvisos] = await Promise.all([nuvem.lerWebhooks().catch(() => ({})), nuvem.listarUsuarios().catch(() => []), nuvem.ultimasAlteracoes(15).catch(() => []), nuvem.lerConfigAvisos().catch(() => ({}))]);
+  const [w, usuarios, alteracoes, cfgAvisos, pendencias] = await Promise.all([nuvem.lerWebhooks().catch(() => ({})), nuvem.listarUsuarios().catch(() => []), nuvem.ultimasAlteracoes(15).catch(() => []), nuvem.lerConfigAvisos().catch(() => ({})), nuvem.pendenciasPlanilha().catch(() => [])]);
   const meta = estado.meta || {};
   const quando = (t, por) => (t?.toDate ? `${t.toDate().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${por ? ' · ' + esc(por) : ''}` : '<span class="fraco">nunca</span>');
   const contagem = Object.entries(ABAS).map(([k, a]) => `<span class="selo">${esc(a.rotulo)} · ${(estado.abas?.[k]?.linhas || []).length}</span>`).join(' ');
   el.innerHTML = cab('Administração', 'Configurações', 'Base das facções, webhooks do Discord e quem acessa o High OS.') + `
     <section class="painel" style="margin-bottom:16px"><h2>Base das facções</h2>
-      <p class="muted" style="margin-top:-6px">Os dados das facções ficam no High OS (Firebase). A planilha <b>HIGH · Documento das facções do Ilegal</b> só recebe uma cópia quando você manda. As colunas que são fórmula na planilha (segmento, QG, status, VIPs da conferência) continuam fórmula.</p>
+      <p class="muted" style="margin-top:-6px">O High OS (Firebase) é a base. A planilha <b>HIGH · Documento das facções do Ilegal</b> é um espelho: cada entrega, recolhimento ou edição feita aqui atualiza a linha do group na planilha na hora, pelo intermediário (Apps Script). Colunas com fórmula na planilha não são tocadas.</p>
+      ${pendencias.length ? `<div class="aviso alerta" style="margin:10px 0 0"><span><b>${pendencias.length} alteraç${pendencias.length > 1 ? 'ões' : 'ão'} não chegaram à planilha.</b><br><small>${esc(pendencias.slice(-3).map((p) => `${p.aba}/${p.linha}: ${p.erro || ''}`).join(' · ').slice(0, 260))}</small></span><span class="acoes"><button class="btn peq" id="reenviar-pendentes">Reenviar</button></span></div>` : '<p class="fraco" style="font-size:12.5px;margin:10px 0 0">Planilha em dia: nenhuma alteração pendente.</p>'}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px">${contagem}</div>
-      <dl class="dados"><dt>Importado da planilha</dt><dd>${quando(meta.importadoEm, meta.importadoPor)}</dd><dt>Enviado para a planilha</dt><dd>${quando(meta.exportadoEm, meta.exportadoPor)}</dd></dl>
+      <dl class="dados" style="margin-top:12px"><dt>Envio completo</dt><dd>${quando(meta.exportadoEm, meta.exportadoPor)}</dd></dl>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-        <button class="btn" id="exportar" ${estado.abas?.cadastro?.linhas?.length ? '' : 'disabled'}>Enviar para a planilha</button>
-        <button class="btn sec" id="importar">Importar da planilha</button>
+        <button class="btn sec" id="exportar" ${estado.abas?.cadastro?.linhas?.length ? '' : 'disabled'}>Reenviar a base inteira</button>
         <button class="btn sec" id="baixar-copia">Baixar cópia da base</button>
         <button class="btn sec" id="restaurar-copia">Restaurar cópia…</button>
         <input type="file" id="arquivo-copia" accept=".json,application/json" hidden>
       </div>
-      <p class="fraco" style="font-size:12px;margin:10px 0 0">Importar substitui o que está no High OS pelo que está na planilha. Use só na migração ou para desfazer. Antes de importar ou restaurar, o High OS baixa uma cópia da base atual no seu computador.</p>
+      <p class="fraco" style="font-size:12px;margin:10px 0 0"><b>Reenviar a base inteira</b> reescreve a planilha com tudo que está no High OS (use se a planilha ficou diferente). A planilha nunca sobrescreve o sistema. Para voltar no tempo, use <b>Restaurar cópia</b>; antes, o High OS baixa uma cópia da base atual.</p>
       <h3 style="margin:18px 0 8px">Últimas alterações</h3>
       <div class="lista">${alteracoes.map((a) => `<div class="item-lista"><span class="tag">${esc(a.aba === '*' ? 'base' : a.aba === 'usuarios' ? 'Usuários' : ABAS[a.aba]?.rotulo || a.aba)}</span><span><b>${esc(a.acao || '')}</b> <span class="fraco">${esc(a.aba === '*' ? '' : String(valorLog(a, estado)))}</span>${a.aba !== '*' && a.depois ? `<br><small class="muted">${esc(Object.entries(a.depois).map(([c, v]) => `${c}: ${a.antes?.[c] ?? ''} → ${v}`).join(' · ').slice(0, 180))}</small>` : ''}</span><span class="fim fraco">${a.em ? a.em.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''} · ${esc(a.por || '')}</span></div>`).join('') || '<div class="vazio">Nenhuma alteração registrada.</div>'}</div>
     </section>
@@ -774,20 +779,18 @@ export async function config({ el, estado }) {
     try { await nuvem.restaurarCopia(c); toast('Cópia restaurada.'); } catch (err) { toast('Não restaurou: ' + (err.message || err), 'erro'); }
     config({ el, estado });
   };
-  $('#importar', el).onclick = async (e) => {
-    const n = (estado.abas?.cadastro?.linhas || []).length;
-    if (!(await confirmar(n ? `Substituir a base do High OS (${n} groups no cadastro) pelo que está na planilha agora? O que foi alterado no sistema e não foi enviado para a planilha se perde. Antes, uma cópia da base atual será baixada no seu computador.` : 'Importar a planilha de facções para o High OS?', { ok: 'Importar', perigo: !!n }))) return;
-    e.target.disabled = true;
-    if (n && !(await baixarCopia())) { e.target.disabled = false; return toast('Importação cancelada: sem a cópia da base atual, nada foi alterado.', 'erro'); }
-    try { const r = await nuvem.importarDaPlanilha(); toast(`Importado: ${Object.entries(r).map(([k, v]) => `${ABAS[k].rotulo} ${v}`).join(' · ')}.`); }
-    catch (err) { toast('Não importou: ' + (err.message || err), 'erro'); }
+  $('#reenviar-pendentes', el)?.addEventListener('click', async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Reenviando…';
+    const r = await nuvem.reenviarPendencias().catch((err) => ({ ok: 0, falhas: 1, ultimoErro: err.message }));
+    toast(r.falhas ? `${r.ok} enviada(s), ${r.falhas} ainda com erro: ${r.ultimoErro}` : `${r.ok} alteração(ões) enviada(s) para a planilha.`, r.falhas ? 'erro' : '');
     config({ el, estado });
-  };
+  });
   $('#exportar', el).onclick = async (e) => {
-    if (!(await confirmar('Enviar a base do High OS para a planilha? Os valores da planilha são substituídos pelos do sistema; as fórmulas ficam.', { ok: 'Enviar' }))) return;
+    if (!(await confirmar('Reescrever a planilha com a base inteira do High OS? Os valores da planilha são substituídos pelos do sistema; as fórmulas ficam. As pendências do espelho deixam de ser necessárias.', { ok: 'Reenviar' }))) return;
     e.target.disabled = true; e.target.textContent = 'Enviando…';
     try {
       const planos = await nuvem.exportarParaPlanilha(estado.abas);
+      await nuvem.limparPendenciasPlanilha().catch(() => 0);
       const falta = Object.entries(planos).filter(([, p]) => p.semPlanilha.length).map(([k, p]) => `${ABAS[k].rotulo}: ${p.semPlanilha.join(', ')}`);
       toast(`Planilha atualizada.${falta.length ? ' Colunas que não existem na planilha e ficaram de fora — ' + falta.join(' / ') : ''}`, falta.length ? 'erro' : '');
     } catch (err) { toast('Não enviou: ' + (err.message || err), 'erro'); }

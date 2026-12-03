@@ -1,10 +1,10 @@
 // HIGH OS — Central do Ilegal. Inicialização, login e navegação.
-import * as nuvem from './nuvem.js?v=1.7.0';
-import { montarBase } from './dados.js?v=1.7.0';
-import { derivar, brutoDasAbas } from './base.js?v=1.7.0';
-import { esc, $, $$, toast, ICONES } from './ui.js?v=1.7.0';
-import * as telas from './telas.js?v=1.7.0';
-import { telaPlanejador, prepararNuvemPlanejador } from './planejador.js?v=1.7.0';
+import * as nuvem from './nuvem.js?v=1.8.0';
+import { montarBase } from './dados.js?v=1.8.0';
+import { derivar, brutoDasAbas } from './base.js?v=1.8.0';
+import { esc, $, $$, toast, ICONES } from './ui.js?v=1.8.0';
+import * as telas from './telas.js?v=1.8.0';
+import { telaPlanejador, prepararNuvemPlanejador } from './planejador.js?v=1.8.0';
 
 export const estado = { usuario: null, perfil: null, base: null, abas: null, meta: null, mercado: null, erro: '', carregado: false };
 const raiz = $('#raiz');
@@ -47,6 +47,8 @@ function telaLogin(msg = '') {
 let pararBase = null;
 window.__hosEstado = estado; // usado pelo editor de linhas das telas
 document.addEventListener('hos:redesenhar', () => setTimeout(redesenharSePuder, 0));
+// Alteração salva no sistema, mas que não chegou à planilha (fica nas pendências em Configurações).
+document.addEventListener('hos:planilha-pendente', (e) => toast(`Salvo no High OS, mas a planilha não foi atualizada (${e.detail}). ${estado.perfil?.admin ? 'Veja as pendências em Configurações.' : 'O administrador vai reenviar.'}`, 'erro'));
 function remontar() {
   if (!estado.abas) return;
   estado.base = montarBase({ faccoes: brutoDasAbas(estado.abas), mercado: estado.mercado });

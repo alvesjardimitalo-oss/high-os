@@ -9,6 +9,10 @@
  *   4. bloqueia menções (@everyone, @here, cargos) e confere o formato do aviso;
  *   5. lê a webhook no Firestore (só o ADMIN e este script leem) e publica.
  *
+ * Também espelha na planilha de facções cada alteração feita no High OS (tipo "planilha"):
+ * acha a linha do group (ou produto), escreve só as colunas alteradas e nunca mexe em
+ * colunas com fórmula.
+ *
  * Instalação: veja apps-script/avisos-discord/LEIAME.md no repositório high-os.
  */
 var PROJETO = 'high-os';
@@ -18,6 +22,14 @@ var TIPOS = { entrega: 'entrega', recolhimento: 'recolhimento' };
 var LIMITE_ENVIOS = 10;            // por pessoa
 var JANELA_SEGUNDOS = 600;         // 10 minutos
 var NOME_BOT = 'Ilegal High - Bot Central';
+var PLANILHA_ID = '1MBVzWMFrAzIhYlT7-ZgWZEAoJLjPn3JeZdmHyRcZf2A'; // HIGH · Documento das facções do Ilegal
+var ABAS_PLANILHA = {
+  cadastro: { titulo: 'Cadastro de Facções', chave: 'GROUP' },
+  conferencia: { titulo: 'Conferencia Basica', chave: 'GROUP' },
+  groups: { titulo: 'Base de Groups', chave: 'GROUP' },
+  vips: { titulo: 'Catálogo de VIPs', chave: 'PRODUTO' },
+  historico: { titulo: 'Histórico de aquisições', chave: null },
+};
 
 function doPost(e) {
   try {
@@ -26,6 +38,7 @@ function doPost(e) {
     var perfil = lerPerfil_(pessoa.email);
     if (!podePublicar(perfil)) throw erro_('Sua conta não tem permissão para publicar avisos.');
     if (pedido.tipo === 'teste') return responder_({ ok: true, email: pessoa.email, papel: perfil.role });
+    if (pedido.tipo === 'planilha') return responder_(espelharNaPlanilha_(validarEspelho(pedido.espelho), pessoa.email));
     var tipo = TIPOS[pedido.tipo];
     if (!tipo) throw erro_('Tipo de aviso desconhecido.');
     var corpo = limparCorpo(pedido.corpo, NOME_BOT);
@@ -87,6 +100,97 @@ function limparCorpo(corpo, nomeBot) {
   var tamanho = JSON.stringify(embeds).length;
   if (tamanho > 6000) throw erro_('Aviso grande demais para o Discord.');
   return { username: nomeBot, embeds: embeds, allowed_mentions: { parse: [] } };
+}
+
+/** Nome de coluna comparável: maiúsculas, sem acento, espaços simples. */
+function normCol(v) {
+  return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+/** Valor que vai para a célula: TRUE/FALSE viram caixa de seleção; texto começando com "=" nunca vira fórmula. */
+function valorCelula(v) {
+  var t = String(v == null ? '' : v);
+  if (/^TRUE$/i.test(t)) return true;
+  if (/^FALSE$/i.test(t)) return false;
+  return /^[=+@]/.test(t) ? "'" + t : t;
+}
+
+/** Confere o pedido de espelho vindo do painel. */
+function validarEspelho(e) {
+  if (!e || typeof e !== 'object') throw erro_('Pedido de planilha inválido.');
+  if (!ABAS_PLANILHA[e.aba]) throw erro_('Aba desconhecida.');
+  if (['atualizar', 'nova', 'excluir'].indexOf(e.op) < 0) throw erro_('Operação de planilha desconhecida.');
+  var obj = function (o) { return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; };
+  var limpar = function (o) {
+    var out = {}, n = 0;
+    Object.keys(obj(o)).forEach(function (k) {
+      if (++n > 80) throw erro_('Colunas demais.');
+      out[String(k).slice(0, 120)] = String(o[k] == null ? '' : o[k]).slice(0, 5000);
+    });
+    return out;
+  };
+  return {
+    aba: e.aba, op: e.op,
+    chaveValor: String(e.chaveValor == null ? '' : e.chaveValor).slice(0, 120),
+    linhaSugerida: Math.max(0, Math.min(5000, Number(e.linhaSugerida) || 0)),
+    valores: limpar(e.valores),
+  };
+}
+
+/** Aplica o pedido na planilha. Uma alteração por vez (trava do script). */
+function espelharNaPlanilha_(e, email) {
+  var trava = LockService.getScriptLock();
+  if (!trava.tryLock(20000)) throw erro_('Planilha ocupada. Tente de novo.');
+  try {
+    var def = ABAS_PLANILHA[e.aba];
+    var aba = SpreadsheetApp.openById(PLANILHA_ID).getSheetByName(def.titulo);
+    if (!aba) throw erro_('A aba "' + def.titulo + '" não existe na planilha.');
+    var nCol = aba.getLastColumn();
+    var nLin = Math.max(aba.getLastRow(), 1);
+    var cab = aba.getRange(1, 1, 1, nCol).getValues()[0].map(normCol);
+    var col = function (nome) { return cab.indexOf(normCol(nome)); };
+
+    var linha = 0;
+    if (def.chave) {
+      var c = col(def.chave);
+      if (c < 0) throw erro_('A planilha não tem a coluna ' + def.chave + '.');
+      var alvo = normCol(e.chaveValor);
+      if (e.linhaSugerida >= 2 && e.linhaSugerida <= nLin && normCol(aba.getRange(e.linhaSugerida, c + 1).getDisplayValue()) === alvo) linha = e.linhaSugerida;
+      if (!linha && alvo) {
+        var chaves = nLin > 1 ? aba.getRange(2, c + 1, nLin - 1, 1).getDisplayValues() : [];
+        for (var i = 0; i < chaves.length; i++) if (normCol(chaves[i][0]) === alvo) { linha = i + 2; break; }
+      }
+    } else if (e.op !== 'nova' && e.linhaSugerida >= 2 && e.linhaSugerida <= nLin) {
+      linha = e.linhaSugerida; // histórico: sem chave, usa a posição da linha
+    }
+
+    if (e.op === 'nova' && !linha) {
+      linha = nLin + 1;
+      if (linha > 2) { // copia as fórmulas da linha de cima para a nova
+        var formulasCima = aba.getRange(linha - 1, 1, 1, nCol).getFormulas()[0];
+        formulasCima.forEach(function (f, j) { if (f) aba.getRange(linha - 1, j + 1).copyTo(aba.getRange(linha, j + 1)); });
+      }
+    }
+    if (!linha) throw erro_('Não achei ' + (e.chaveValor || 'a linha') + ' na aba ' + def.titulo + ' da planilha.');
+
+    var formulas = aba.getRange(linha, 1, 1, nCol).getFormulas()[0];
+    var escritas = 0, ignoradas = [];
+    if (e.op === 'excluir') {
+      formulas.forEach(function (f, j) { if (!f) { aba.getRange(linha, j + 1).clearContent(); escritas++; } });
+    } else {
+      Object.keys(e.valores).forEach(function (nome) {
+        var j = col(nome);
+        if (j < 0) { ignoradas.push(nome); return; }
+        if (formulas[j]) return; // coluna calculada pela planilha
+        aba.getRange(linha, j + 1).setValue(valorCelula(e.valores[nome]));
+        escritas++;
+      });
+    }
+    console.log('planilha ' + e.op + ' ' + e.aba + ' linha ' + linha + ' (' + escritas + ' células) por ' + email);
+    return { ok: true, linha: linha, celulas: escritas, colunasSemPlanilha: ignoradas };
+  } finally {
+    trava.releaseLock();
+  }
 }
 
 /* ---------------- Google / Firestore ---------------- */
@@ -155,4 +259,6 @@ function responder_(obj) {
 function testarAcesso() {
   var w = lerDoc_('hos/config/privado/webhooks') || {};
   console.log('Webhook de entregas configurada: ' + !!w.entrega + ' · de recolhimentos: ' + !!w.recolhimento);
+  var planilha = SpreadsheetApp.openById(PLANILHA_ID);
+  console.log('Planilha: ' + planilha.getName() + ' · abas encontradas: ' + Object.keys(ABAS_PLANILHA).filter(function (k) { return planilha.getSheetByName(ABAS_PLANILHA[k].titulo); }).length + ' de 5');
 }

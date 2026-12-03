@@ -12,7 +12,8 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { montarAtual, montarDias, montarSemana, semanasDesde, montarQgs, semanasParaLer, emLotesDeGravacao } from './montar.mjs';
+import { montarAtual, montarDias, montarSemana, semanasDesde, montarQgs, semanasParaLer, emLotesDeGravacao, horarioDaVez, decidirVez } from './montar.mjs';
+import { hostname } from 'node:os';
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -119,6 +120,20 @@ async function coletar() {
   const db = getFirestore();
   const refAtual = db.doc('hos/metricas');
 
+  // Dois PCs (trabalho e casa): só um coleta cada horário. Nome do PC: COLETOR_NOME ou o nome do Windows.
+  const pc = String(process.env.COLETOR_NOME || hostname()).slice(0, 60);
+  const vez = horarioDaVez(Date.now());
+  const refVez = db.doc(`hos/metricas/vez/${vez}`);
+  const decisao = await db.runTransaction(async (t) => {
+    const s = await t.get(refVez);
+    const atualVez = s.exists ? { ...s.data(), inicioMs: s.data().inicio?.toMillis?.() || 0 } : null;
+    const d = decidirVez(atualVez, pc, Date.now());
+    if (d.coletar) t.set(refVez, { pc, status: 'rodando', inicio: FieldValue.serverTimestamp(), erro: '' });
+    return d;
+  });
+  if (!decisao.coletar) { log(`Pulando o horário ${vez}: ${decisao.motivo}.`); return; }
+  log(`Coletando o horário ${vez} neste PC (${pc}): ${decisao.motivo}.`);
+
   try {
     const gravadas = (await db.collection('hos/metricas/semanas').listDocuments()).map((d) => d.id);
     const { atual, dias, semanas, qgs, orgs } = await lerSite(gravadas);
@@ -129,11 +144,15 @@ async function coletar() {
     for (const [de, doc] of Object.entries(semanas)) ops.push((l) => l.set(db.doc(`hos/metricas/semanas/${de}`), doc));
     if (qgs.length) ops.push((l) => l.set(db.doc('hos/qgs'), { lidoEm: atual.lidoEm, origem: 'metricas.highrp.net/ilegal/map', qgs }));
     for (const grupo of emLotesDeGravacao(ops)) { const lote = db.batch(); grupo.forEach((f) => f(lote)); await lote.commit(); }
-    await refAtual.set({ ...atual, coletor: { status: 'ok', em: FieldValue.serverTimestamp(), erro: '' } });
+    await refAtual.set({ ...atual, coletor: { status: 'ok', em: FieldValue.serverTimestamp(), erro: '', pc } });
+    await refVez.set({ status: 'ok', fim: FieldValue.serverTimestamp() }, { merge: true });
     log(`OK · ${orgs} organizações · ${Object.keys(dias).length} dias · ${Object.keys(semanas).length} semanas gravados.`);
   } catch (e) {
     // A tela de Métricas mostra este aviso, assim ninguém confia em número parado.
-    await refAtual.set({ coletor: { status: e instanceof SessaoExpirada ? 'sessao' : 'erro', em: FieldValue.serverTimestamp(), erro: String(e.message || e).slice(0, 300) } }, { merge: true }).catch(() => {});
+    const status = e instanceof SessaoExpirada ? 'sessao' : 'erro';
+    await refAtual.set({ coletor: { status, em: FieldValue.serverTimestamp(), erro: String(e.message || e).slice(0, 300), pc } }, { merge: true }).catch(() => {});
+    // Libera a vez para o outro PC tentar no próximo disparo dele.
+    await refVez.set({ status, erro: String(e.message || e).slice(0, 300) }, { merge: true }).catch(() => {});
     throw e;
   }
 }

@@ -189,3 +189,30 @@ export function emLotesDeGravacao(ops, tamanho = 400) {
   for (let i = 0; i < ops.length; i += tamanho) lotes.push(ops.slice(i, i + tamanho));
   return lotes;
 }
+
+/* ---------------- Dois PCs coletores sem conflito ----------------
+   Os dois ficam agendados nos mesmos horários. Cada horário é uma "vez": o primeiro PC
+   que rodar trava a vez e o outro pula. Se quem travou falhar ou ficar parado mais de
+   20 minutos, o outro assume. Assim sempre há um coletando e nunca os dois. */
+export const HORARIOS_COLETA = ['14:05', '16:05', '21:05', '23:05'];
+
+/** Identificador da vez atual: o último horário agendado que já passou (horário de Brasília). */
+export function horarioDaVez(agoraMs, horarios = HORARIOS_COLETA) {
+  const br = new Date(Number(agoraMs) - 3 * 3600 * 1000);
+  const minutos = br.getUTCHours() * 60 + br.getUTCMinutes();
+  const lista = horarios.map((h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5))).sort((a, b) => a - b);
+  let m = lista.filter((x) => x <= minutos).pop();
+  let dia = br.toISOString().slice(0, 10);
+  if (m === undefined) { m = lista[lista.length - 1]; dia = new Date(br.getTime() - 86400000).toISOString().slice(0, 10); }
+  return `${dia}_${String(Math.floor(m / 60)).padStart(2, '0')}${String(m % 60).padStart(2, '0')}`;
+}
+
+/** Decide se este PC coleta a vez. vez = { pc, status, inicioMs } gravado pelo outro (ou null). */
+export function decidirVez(vez, pc, agoraMs, limiteMs = 20 * 60 * 1000) {
+  if (!vez) return { coletar: true, motivo: 'primeiro a chegar' };
+  if (vez.status === 'ok') return { coletar: false, motivo: `${vez.pc} já coletou este horário` };
+  if (vez.pc === pc) return { coletar: true, motivo: 'nova tentativa deste PC' };
+  if (vez.status === 'erro' || vez.status === 'sessao') return { coletar: true, motivo: `${vez.pc} falhou; este PC assume` };
+  if (Number(agoraMs) - Number(vez.inicioMs || 0) > limiteMs) return { coletar: true, motivo: `${vez.pc} ficou parado; este PC assume` };
+  return { coletar: false, motivo: `${vez.pc} está coletando agora` };
+}
