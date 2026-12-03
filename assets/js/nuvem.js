@@ -2,10 +2,10 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, orderBy, limit, serverTimestamp, deleteDoc, writeBatch, onSnapshot,
+  getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, orderBy, limit, serverTimestamp, deleteDoc, writeBatch, onSnapshot, runTransaction,
 } from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js';
-import { PLANILHAS, FAIXAS, CATALOGO_MN } from './dados.js';
-import { CHAVES_ABAS, daMatriz, planoExportacao, idNovo } from './base.js';
+import { PLANILHAS, FAIXAS, CATALOGO_MN } from './dados.js?v=1.6.0';
+import { CHAVES_ABAS, daMatriz, planoExportacao, idNovo, colunasAlteradas } from './base.js?v=1.6.0';
 
 const app = initializeApp({
   apiKey: 'AIzaSyBKtl3rCA9Id1RDMwGch-yi4hxAs83DraU',
@@ -110,26 +110,54 @@ export function ouvirBase(cb, aoErro = () => {}) {
   return () => paradas.forEach((p) => p());
 }
 
+/* Log obrigatório: as regras do Firestore só aceitam gravar uma linha se o registro em
+   hos/dados/alteracoes for criado NA MESMA operação (campo logId aponta para ele). */
+const colLog = () => collection(db, 'hos', 'dados', 'alteracoes');
+const novoLog = () => doc(colLog());
+/** id previsível do log de exclusão (a linha deixa de existir, então não dá para guardar logId nela).
+    Leva o logId atual da linha para não repetir quando a mesma linha for recriada e excluída de novo. */
+const refLogExclusao = (aba, id, logIdAtual) => doc(colLog(), `exclusao-${aba}-${id}-${logIdAtual || 'importado'}`);
+
 /** Grava alterações numa linha (só as colunas informadas) e deixa o log. */
 export async function salvarLinha(aba, id, valores, { antes = {}, acao = 'edição', motivo = '' } = {}) {
+  const log = novoLog();
   const lote = writeBatch(db);
-  lote.set(doc(colAba(aba), id), { valores, atualizadoEm: serverTimestamp(), atualizadoPor: eu() }, { merge: true });
-  lote.set(doc(collection(db, 'hos', 'dados', 'alteracoes')), { aba, linha: id, acao, motivo, antes, depois: valores, por: eu(), em: serverTimestamp() });
+  lote.set(doc(colAba(aba), id), { valores, atualizadoEm: serverTimestamp(), atualizadoPor: eu(), logId: log.id }, { merge: true });
+  lote.set(log, { aba, linha: id, acao, motivo, antes, depois: valores, por: eu(), em: serverTimestamp() });
   await lote.commit();
+}
+/**
+ * Entrega e recolhimento: grava só se a linha ainda estiver como a tela mostrou (plano.antes).
+ * Se outra pessoa mexeu no group nesse meio tempo, nada é gravado e o erro explica.
+ */
+export async function aplicarPlano(aba, plano, { acao, motivo = '' }) {
+  const ref = doc(colAba(aba), plano.id);
+  const log = novoLog();
+  await runTransaction(db, async (t) => {
+    const s = await t.get(ref);
+    if (!s.exists()) throw new Error(`O ${plano.group || plano.id} não existe mais no cadastro.`);
+    const mudou = colunasAlteradas(s.data().valores || {}, plano.antes);
+    if (mudou.length) throw new Error(`Outra pessoa alterou o ${plano.group || plano.id} agora há pouco (${mudou.join(', ')}). A tela foi atualizada; confira e tente de novo.`);
+    t.set(ref, { valores: plano.valores, atualizadoEm: serverTimestamp(), atualizadoPor: eu(), logId: log.id }, { merge: true });
+    t.set(log, { aba, linha: plano.id, acao, motivo, antes: plano.antes, depois: plano.valores, por: eu(), em: serverTimestamp() });
+  });
 }
 /** Linha nova no fim da aba. */
 export async function novaLinha(aba, valores, ordem, { motivo = '' } = {}) {
   const id = idNovo();
+  const log = novoLog();
   const lote = writeBatch(db);
-  lote.set(doc(colAba(aba), id), { ordem, valores, atualizadoEm: serverTimestamp(), atualizadoPor: eu() });
-  lote.set(doc(collection(db, 'hos', 'dados', 'alteracoes')), { aba, linha: id, acao: 'nova linha', motivo, antes: {}, depois: valores, por: eu(), em: serverTimestamp() });
+  lote.set(doc(colAba(aba), id), { ordem, valores, atualizadoEm: serverTimestamp(), atualizadoPor: eu(), logId: log.id });
+  lote.set(log, { aba, linha: id, acao: 'nova linha', motivo, antes: {}, depois: valores, por: eu(), em: serverTimestamp() });
   await lote.commit();
   return id;
 }
 export async function excluirLinha(aba, id, antes = {}) {
+  const ref = doc(colAba(aba), id);
+  const atual = await getDoc(ref);
   const lote = writeBatch(db);
-  lote.delete(doc(colAba(aba), id));
-  lote.set(doc(collection(db, 'hos', 'dados', 'alteracoes')), { aba, linha: id, acao: 'exclusão', antes, depois: {}, por: eu(), em: serverTimestamp() });
+  lote.delete(ref);
+  lote.set(refLogExclusao(aba, id, atual.exists() ? atual.data().logId : ''), { aba, linha: id, acao: 'exclusão', antes, depois: {}, por: eu(), em: serverTimestamp() });
   await lote.commit();
 }
 export async function ultimasAlteracoes(n = 40) {
@@ -162,7 +190,13 @@ export async function importarDaPlanilha() {
     atuais.docs.filter((d) => !novos.has(d.id)).forEach((d) => ops.push((b) => b.delete(d.ref)));
     abas[k].linhas.forEach((l) => ops.push((b) => b.set(doc(colAba(k), l.id), { ordem: l.ordem, valores: l.valores, atualizadoEm: serverTimestamp(), atualizadoPor: eu() }, { mergeFields: ['ordem', 'valores', 'atualizadoEm', 'atualizadoPor'] })));
   }
-  for (let i = 0; i < ops.length; i += 400) { const b = writeBatch(db); ops.slice(i, i + 400).forEach((f) => f(b)); await b.commit(); }
+  // Cada lote marca hos/planilha.importandoEm: é o que libera o ADMIN de gravar log por linha (o log é um só, no fim).
+  for (let i = 0; i < ops.length; i += 399) {
+    const b = writeBatch(db);
+    b.set(refMeta(), { importandoEm: serverTimestamp(), importandoPor: eu() }, { merge: true });
+    ops.slice(i, i + 399).forEach((f) => f(b));
+    await b.commit();
+  }
   await setDoc(refMeta(), { cabecalhos: Object.fromEntries(CHAVES_ABAS.map((k) => [k, abas[k].cabecalho])), importadoEm: serverTimestamp(), importadoPor: eu() }, { merge: true });
   await addDoc(collection(db, 'hos', 'dados', 'alteracoes'), { aba: '*', linha: '*', acao: 'importação da planilha', antes: {}, depois: Object.fromEntries(CHAVES_ABAS.map((k) => [k, abas[k].linhas.length])), por: eu(), em: serverTimestamp() });
   return Object.fromEntries(CHAVES_ABAS.map((k) => [k, abas[k].linhas.length]));
@@ -309,7 +343,11 @@ export async function gravarZona(zona, baseRev, excluir) {
 
 /** Foto compacta no cadastro já carregado: nenhuma consulta extra para exibir. */
 export async function salvarLogoOrg(id, faccao, imagem) {
-  await setDoc(doc(colAba('cadastro'), id), {
-    logoOrg: { faccao, imagem }, atualizadoEm: serverTimestamp(), atualizadoPor: eu(),
+  const log = novoLog();
+  const lote = writeBatch(db);
+  lote.set(doc(colAba('cadastro'), id), {
+    logoOrg: { faccao, imagem }, atualizadoEm: serverTimestamp(), atualizadoPor: eu(), logId: log.id,
   }, { merge: true });
+  lote.set(log, { aba: 'cadastro', linha: id, acao: imagem ? 'logo enviada' : 'logo removida', motivo: '', antes: {}, depois: { faccao }, por: eu(), em: serverTimestamp() });
+  await lote.commit();
 }

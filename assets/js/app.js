@@ -1,10 +1,10 @@
 // HIGH OS — Central do Ilegal. Inicialização, login e navegação.
-import * as nuvem from './nuvem.js';
-import { montarBase } from './dados.js';
-import { derivar, brutoDasAbas } from './base.js';
-import { esc, $, $$, toast, ICONES } from './ui.js';
-import * as telas from './telas.js?v=1.5.1';
-import { telaPlanejador, prepararNuvemPlanejador } from './planejador.js';
+import * as nuvem from './nuvem.js?v=1.6.0';
+import { montarBase } from './dados.js?v=1.6.0';
+import { derivar, brutoDasAbas } from './base.js?v=1.6.0';
+import { esc, $, $$, toast, ICONES } from './ui.js?v=1.6.0';
+import * as telas from './telas.js?v=1.6.0';
+import { telaPlanejador, prepararNuvemPlanejador } from './planejador.js?v=1.6.0';
 
 export const estado = { usuario: null, perfil: null, base: null, abas: null, meta: null, mercado: null, erro: '', carregado: false };
 const raiz = $('#raiz');

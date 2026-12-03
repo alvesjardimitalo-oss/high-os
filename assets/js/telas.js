@@ -1,14 +1,14 @@
 // HIGH OS — telas. Os dados das facções vêm do Firebase (base.js); a planilha só recebe cópia pelo ADMIN.
-import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar } from './ui.js';
-import { SEGMENTOS, IMAGENS_MN } from './dados.js';
-import * as nuvem from './nuvem.js';
-import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js';
-import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js';
-import { avisoBase } from './app.js?v=1.5.1';
-import { imagemSegmento } from './segmentos-icons.js?v=1.5.1';
-import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js';
-import { acompanharMetricas } from './metricas-sync.js';
-import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento } from './base.js';
+import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar } from './ui.js?v=1.6.0';
+import { SEGMENTOS, IMAGENS_MN } from './dados.js?v=1.6.0';
+import * as nuvem from './nuvem.js?v=1.6.0';
+import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js?v=1.6.0';
+import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js?v=1.6.0';
+import { avisoBase } from './app.js?v=1.6.0';
+import { imagemSegmento } from './segmentos-icons.js?v=1.6.0';
+import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js?v=1.6.0';
+import { acompanharMetricas } from './metricas-sync.js?v=1.6.0';
+import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento } from './base.js?v=1.6.0';
 
 const semDados = (el) => {
   el.innerHTML = avisoBase() || '<div class="painel vazio">Carregando a base…</div>';
@@ -110,7 +110,7 @@ export function painel({ el, estado }) {
   const pendentes = b.faccoes.filter((f) => f.assumido && !f.completo);
   const livres = b.faccoes.filter((f) => !f.assumido);
   const meta = b.faccoes.filter((f) => f.assumido && f.porMeta);
-  el.innerHTML = avisoBase() + cab('Visão geral', `Olá, ${estado.perfil.nome.split(' ')[0]}.`, `${o.assumidos} de ${o.total} groups estão com facção. ${livres.length ? livres.length + ' esperam dono.' : 'Nenhum group livre.'}`, '<a class="btn" href="#/avisos?tipo=entrega">Nova entrega</a><a class="btn sec" href="#/avisos?tipo=recolhimento">Recolhimento</a>') + `
+  el.innerHTML = avisoBase() + cab('Visão geral', `Olá, ${esc(estado.perfil.nome.split(' ')[0])}.`, `${o.assumidos} de ${o.total} groups estão com facção. ${livres.length ? livres.length + ' esperam dono.' : 'Nenhum group livre.'}`, '<a class="btn" href="#/avisos?tipo=entrega">Nova entrega</a><a class="btn sec" href="#/avisos?tipo=recolhimento">Recolhimento</a>') + `
     <div class="kpis">
       <div class="kpi acido"><span>Groups com facção</span><b>${o.assumidos}</b><small>de ${o.total} cadastrados</small></div>
       <div class="kpi ciano"><span>Groups disponíveis</span><b>${o.disponiveis}</b><small>prontos para entrega</small></div>
@@ -436,19 +436,33 @@ export async function avisos({ el, estado, params }) {
       : plano.troca ? ` Troca de ocupante: o ${d.group} sai de ${plano.troca} e passa para ${d.faccao}.` : plano.mesma ? '' : ` O ${d.group} passa a constar como de ${d.faccao}.`;
     if (!(await confirmar(`Publicar o aviso de ${tipo} do ${d.group}${d.faccao ? ' (' + d.faccao + ')' : ''} no Discord?${efeito}`, { ok: 'Publicar' }))) return;
     const bt = form.querySelector('[type=submit]'); bt.disabled = true;
+    // 1) Cadastro primeiro, em transação: só grava se ninguém mexeu no group desde que a tela abriu.
+    const mudaCadastro = !(recolher && plano.jaLivre);
+    const motivo = d.motivo || d.oferta || '';
+    try {
+      if (mudaCadastro) await nuvem.aplicarPlano('cadastro', plano, { acao: tipo, motivo });
+    } catch (err) {
+      toast('Nada foi publicado: ' + (err.message || err), 'erro');
+      bt.disabled = !podeEnviar;
+      return;
+    }
+    // 2) Aviso no Discord. Se o Discord recusar, o cadastro volta ao que era (com log).
     try {
       const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpoWebhook(aviso())) });
       if (!r.ok) throw new Error('O Discord recusou (HTTP ' + r.status + ').');
-      let erroBase = '';
-      if (!(recolher && plano.jaLivre)) {
-        try { await nuvem.salvarLinha('cadastro', plano.id, plano.valores, { antes: plano.antes, acao: tipo, motivo: d.motivo || d.oferta || '' }); }
-        catch (err) { erroBase = err.message || String(err); }
+    } catch (err) {
+      let desfeito = !mudaCadastro;
+      if (mudaCadastro) {
+        try { await nuvem.salvarLinha('cadastro', plano.id, plano.antes, { antes: plano.valores, acao: tipo + ' desfeita', motivo: 'Discord não recebeu o aviso' }); desfeito = true; }
+        catch { /* avisado abaixo */ }
       }
-      await nuvem.registrarAviso({ tipo, group: d.group, faccao: d.faccao || '', segmento: d.segmento, dados: d, cadastroAtualizado: !erroBase, cadastroErro: erroBase }).catch(() => {});
-      if (erroBase) toast(`Aviso publicado, mas o cadastro não foi atualizado: ${erroBase}`, 'erro');
-      else toast(recolher ? `Aviso publicado. ${d.group} livre.` : `Aviso publicado. ${d.group} com ${d.faccao}.`);
-      carregarHistorico();
-    } catch (err) { toast('Não foi publicado: ' + (err.message || err), 'erro'); }
+      toast('Não foi publicado: ' + (err.message || err) + (desfeito ? ' O cadastro continua como estava.' : ' Atenção: o cadastro já foi alterado; confira a ficha.'), 'erro');
+      bt.disabled = !podeEnviar;
+      return;
+    }
+    await nuvem.registrarAviso({ tipo, group: d.group, faccao: d.faccao || '', segmento: d.segmento, dados: d, cadastroAtualizado: mudaCadastro, cadastroErro: '' }).catch(() => {});
+    toast(recolher ? `Aviso publicado. ${d.group} livre.` : `Aviso publicado. ${d.group} com ${d.faccao}.`);
+    carregarHistorico();
     bt.disabled = !podeEnviar;
   };
   async function carregarHistorico() {

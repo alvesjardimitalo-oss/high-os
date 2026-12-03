@@ -1,4 +1,4 @@
-import { normCol } from './base.js';
+import { normCol } from './base.js?v=1.6.0';
 
 export const LOGO_HIGH = 'assets/high_logo.png';
 export function logoDaFaccao(linha, faccao) {
