@@ -4,8 +4,8 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import {
   getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, orderBy, limit, serverTimestamp, deleteDoc, writeBatch, onSnapshot, runTransaction,
 } from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js';
-import { PLANILHAS, FAIXAS, CATALOGO_MN } from './dados.js?v=1.8.1';
-import { CHAVES_ABAS, daMatriz, planoExportacao, idNovo, colunasAlteradas, normCol } from './base.js?v=1.8.1';
+import { PLANILHAS, FAIXAS, CATALOGO_MN } from './dados.js?v=1.9.0';
+import { CHAVES_ABAS, daMatriz, planoExportacao, idNovo, colunasAlteradas, normCol } from './base.js?v=1.9.0';
 
 const app = initializeApp({
   apiKey: 'AIzaSyBKtl3rCA9Id1RDMwGch-yi4hxAs83DraU',
@@ -207,13 +207,27 @@ async function chamarPlanilha(caminho, opcoes = {}) {
   return r.json();
 }
 
-/** Migração: lê todas as abas da planilha e SUBSTITUI a base do Firebase por elas. */
-export async function importarDaPlanilha() {
+/** Lê todas as abas da planilha no formato da base (não grava nada). */
+export async function lerDaPlanilha() {
   const faixas = FAIXAS.faccoes;
   const qs = CHAVES_ABAS.map((k) => 'ranges=' + encodeURIComponent(faixas[k])).join('&');
   const j = await chamarPlanilha(`/values:batchGet?${qs}&valueRenderOption=FORMATTED_VALUE`);
   const abas = Object.fromEntries(CHAVES_ABAS.map((k, i) => [k, daMatriz(j.valueRanges?.[i]?.values || [], k)]));
   if (!abas.cadastro.linhas.length) throw new Error('A aba Cadastro de Facções veio vazia. Nada foi alterado.');
+  return abas;
+}
+
+/** SUBSTITUI a base do Firebase pelas abas lidas da planilha (lerDaPlanilha). Só ADMIN. */
+export async function aplicarPlanilha(abas, acao = 'atualização pela planilha') {
+  if (!abas?.cadastro?.linhas?.length) throw new Error('A aba Cadastro de Facções veio vazia. Nada foi alterado.');
+  await substituirBase(abas, acao);
+  await setDoc(refMeta(), { cabecalhos: Object.fromEntries(CHAVES_ABAS.map((k) => [k, abas[k].cabecalho])), importadoEm: serverTimestamp(), importadoPor: eu() }, { merge: true });
+  return Object.fromEntries(CHAVES_ABAS.map((k) => [k, abas[k].linhas.length]));
+}
+
+/** Migração: lê todas as abas da planilha e SUBSTITUI a base do Firebase por elas. */
+export async function importarDaPlanilha() {
+  const abas = await lerDaPlanilha();
   await substituirBase(abas, 'importação da planilha');
   await setDoc(refMeta(), { cabecalhos: Object.fromEntries(CHAVES_ABAS.map((k) => [k, abas[k].cabecalho])), importadoEm: serverTimestamp(), importadoPor: eu() }, { merge: true });
   return Object.fromEntries(CHAVES_ABAS.map((k) => [k, abas[k].linhas.length]));
