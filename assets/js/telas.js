@@ -1,14 +1,14 @@
 // HIGH OS — telas. Os dados das facções vêm do Firebase (base.js); a planilha só recebe cópia pelo ADMIN.
-import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar, ICONES } from './ui.js?v=1.8.1';
-import { SEGMENTOS, IMAGENS_MN } from './dados.js?v=1.8.1';
-import * as nuvem from './nuvem.js?v=1.8.1';
-import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js?v=1.8.1';
-import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js?v=1.8.1';
-import { avisoBase } from './app.js?v=1.8.1';
-import { imagemSegmento } from './segmentos-icons.js?v=1.8.1';
-import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js?v=1.8.1';
-import { acompanharMetricas } from './metricas-sync.js?v=1.8.1';
-import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento, opcoesPapel, bloqueioUsuario } from './base.js?v=1.8.1';
+import { esc, $, $$, moeda, pct, classeSeg, norm, toast, modal, confirmar, copiar, ICONES } from './ui.js?v=1.9.0';
+import { SEGMENTOS, IMAGENS_MN } from './dados.js?v=1.9.0';
+import * as nuvem from './nuvem.js?v=1.9.0';
+import { relatorioSemana, porSegmento, acompanhamento, csvSemana, HORARIOS, atividadeDoGroup } from './metricas.js?v=1.9.0';
+import { avisoEntrega, avisoRecolhimento, corpoWebhook, webhookValida, beneficiosDaFaccao } from './avisos.js?v=1.9.0';
+import { avisoBase } from './app.js?v=1.9.0';
+import { imagemSegmento } from './segmentos-icons.js?v=1.9.0';
+import { logoDaFaccao, agruparFaccoes, prepararLogo } from './faccoes-visual.js?v=1.9.0';
+import { acompanharMetricas } from './metricas-sync.js?v=1.9.0';
+import { ABAS, DERIVADAS, valor, normCol, planoEntrega, planoRecolhimento, opcoesPapel, bloqueioUsuario, diferencasDaBase } from './base.js?v=1.9.0';
 
 const semDados = (el) => {
   el.innerHTML = avisoBase() || '<div class="painel vazio">Carregando a base…</div>';
@@ -723,12 +723,13 @@ export async function config({ el, estado }) {
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px">${contagem}</div>
       <dl class="dados" style="margin-top:12px"><dt>Envio completo</dt><dd>${quando(meta.exportadoEm, meta.exportadoPor)}</dd></dl>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn" id="atualizar-planilha">Atualizar pela planilha…</button>
         <button class="btn sec" id="exportar" ${estado.abas?.cadastro?.linhas?.length ? '' : 'disabled'}>Reenviar a base inteira</button>
         <button class="btn sec" id="baixar-copia">Baixar cópia da base</button>
         <button class="btn sec" id="restaurar-copia">Restaurar cópia…</button>
         <input type="file" id="arquivo-copia" accept=".json,application/json" hidden>
       </div>
-      <p class="fraco" style="font-size:12px;margin:10px 0 0"><b>Reenviar a base inteira</b> reescreve a planilha com tudo que está no High OS (use se a planilha ficou diferente). A planilha nunca sobrescreve o sistema. Para voltar no tempo, use <b>Restaurar cópia</b>; antes, o High OS baixa uma cópia da base atual.</p>
+      <p class="fraco" style="font-size:12px;margin:10px 0 0"><b>Atualizar pela planilha</b> traz para o High OS o que foi mudado direto na planilha: antes mostra tudo que vai mudar e baixa uma cópia da base atual. <b>Reenviar a base inteira</b> faz o contrário: reescreve a planilha com tudo que está no High OS. Para voltar no tempo, use <b>Restaurar cópia</b>; antes, o High OS baixa uma cópia da base atual.</p>
       <h3 style="margin:18px 0 8px">Últimas alterações</h3>
       <div class="lista">${alteracoes.map((a) => `<div class="item-lista"><span class="tag">${esc(a.aba === '*' ? 'base' : a.aba === 'usuarios' ? 'Usuários' : ABAS[a.aba]?.rotulo || a.aba)}</span><span><b>${esc(a.acao || '')}</b> <span class="fraco">${esc(a.aba === '*' ? '' : String(valorLog(a, estado)))}</span>${a.aba !== '*' && a.depois ? `<br><small class="muted">${esc(Object.entries(a.depois).map(([c, v]) => `${c}: ${a.antes?.[c] ?? ''} → ${v}`).join(' · ').slice(0, 180))}</small>` : ''}</span><span class="fim fraco">${a.em ? a.em.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''} · ${esc(a.por || '')}</span></div>`).join('') || '<div class="vazio">Nenhuma alteração registrada.</div>'}</div>
     </section>
@@ -753,9 +754,9 @@ export async function config({ el, estado }) {
       </section>
     </div>`;
   /** Baixa a base atual (lida do Firebase) como arquivo .json. Devolve false se não conseguiu. */
-  const baixarCopia = async () => {
+  const baixarCopia = async (pronta = null) => {
     try {
-      const c = await nuvem.copiaDaBase();
+      const c = pronta || await nuvem.copiaDaBase();
       const nome = `high-os-base-${c.geradoEm.slice(0, 16).replace(/[:T]/g, '-')}.json`;
       const url = URL.createObjectURL(new Blob([JSON.stringify(c)], { type: 'application/json' }));
       const a = Object.assign(document.createElement('a'), { href: url, download: nome });
@@ -766,6 +767,36 @@ export async function config({ el, estado }) {
     } catch (err) { toast('Não foi possível baixar a cópia: ' + (err.message || err), 'erro'); return false; }
   };
   $('#baixar-copia', el).onclick = async (e) => { e.target.disabled = true; await baixarCopia(); e.target.disabled = false; };
+  /* Planilha → sistema: lê, mostra o que muda e só aplica depois de confirmar e de baixar a cópia da base atual. */
+  $('#atualizar-planilha', el).onclick = async (e) => {
+    const b = e.target; b.disabled = true; b.textContent = 'Lendo a planilha…';
+    let novas, atual;
+    try { [novas, atual] = await Promise.all([nuvem.lerDaPlanilha(), nuvem.copiaDaBase()]); }
+    catch (err) { toast('Não leu a planilha: ' + (err.message || err), 'erro'); b.disabled = false; b.textContent = 'Atualizar pela planilha…'; return; }
+    b.disabled = false; b.textContent = 'Atualizar pela planilha…';
+    const dif = diferencasDaBase(atual.abas, novas);
+    if (!dif.total) return toast('O High OS já está igual à planilha. Nada a atualizar.');
+    const MAX = 80; let mostrados = 0;
+    const blocos = Object.entries(dif.abas).filter(([, d]) => d.novas.length + d.removidas.length + d.alteradas.length).map(([k, d]) => {
+      const itens = [
+        ...d.novas.map((r) => `<li><span class="selo acido">nova</span> <b>${esc(r)}</b></li>`),
+        ...d.removidas.map((r) => `<li><span class="selo">sai</span> <b>${esc(r)}</b></li>`),
+        ...d.alteradas.map((x) => `<li><b>${esc(x.rotulo)}</b><br><small class="muted">${x.campos.map((c) => `${esc(c.coluna)}: ${esc(c.antes || '—')} → <b>${esc(c.depois || '—')}</b>`).join('<br>')}</small></li>`),
+      ];
+      const vis = itens.slice(0, Math.max(0, MAX - mostrados)); mostrados += vis.length;
+      return `<h3 style="margin:12px 0 4px">${esc(ABAS[k].rotulo)} <small class="fraco">${d.novas.length} nova(s) · ${d.alteradas.length} alterada(s) · ${d.removidas.length} removida(s)</small></h3><ul style="margin:0;padding-left:18px;display:grid;gap:4px">${vis.join('')}${itens.length > vis.length ? `<li class="fraco">… e mais ${itens.length - vis.length}</li>` : ''}</ul>`;
+    }).join('');
+    const m = modal({ titulo: `Atualizar pela planilha · ${dif.total} mudança${dif.total > 1 ? 's' : ''}`,
+      corpo: `<p class="muted">Isto é o que está diferente entre a planilha e o High OS. Ao aplicar, o High OS fica igual à planilha (as colunas que o sistema calcula se refazem sozinhas). Antes, o High OS baixa uma cópia da base atual, para dar para voltar com <b>Restaurar cópia</b>.</p><div style="max-height:min(55vh,520px);overflow:auto;padding-right:6px">${blocos}</div>`,
+      acoes: '<button class="btn fantasma" data-fechar>Cancelar</button><button class="btn perigo" data-aplicar>Aplicar no High OS</button>' });
+    m.el.querySelector('[data-aplicar]').onclick = async (ev) => {
+      ev.target.disabled = true; ev.target.textContent = 'Aplicando…';
+      if (!(await baixarCopia(atual))) { m.fechar(); return toast('Nada foi alterado: sem a cópia da base atual, a atualização foi cancelada.', 'erro'); }
+      try { await nuvem.aplicarPlanilha(novas); toast(`High OS atualizado pela planilha (${dif.total} mudança${dif.total > 1 ? 's' : ''}).`); }
+      catch (err) { toast('Não atualizou: ' + (err.message || err) + '. Se algo ficou pela metade, use Restaurar cópia com o arquivo que acabou de baixar.', 'erro'); }
+      m.fechar(); config({ el, estado });
+    };
+  };
   $('#restaurar-copia', el).onclick = () => $('#arquivo-copia', el).click();
   $('#arquivo-copia', el).onchange = async (e) => {
     const arq = e.target.files?.[0]; e.target.value = '';

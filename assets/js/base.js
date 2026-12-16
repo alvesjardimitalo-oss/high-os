@@ -237,3 +237,40 @@ export function bloqueioUsuario(usuarios, euEmail, email, novo) {
   if (!adminsDepois.length) return 'O High OS precisa ter pelo menos um ADMIN ativo.';
   return '';
 }
+
+/* ---------------- Atualizar pela planilha: o que muda ---------------- */
+
+/**
+ * Compara a base do sistema (atual) com a lida da planilha (nova), aba por aba.
+ * Cada lado é { aba: { linhas: [{ id, valores }] } } ou { aba: [{ id, valores }] } (cópia).
+ * Colunas que o sistema calcula (DERIVADAS) ficam de fora: elas se refazem sozinhas.
+ * Devolve { abas: { aba: { novas, removidas, alteradas } }, total }.
+ */
+export function diferencasDaBase(atual = {}, nova = {}) {
+  const linhasDe = (lado, k) => (Array.isArray(lado?.[k]) ? lado[k] : lado?.[k]?.linhas) || [];
+  const abas = {};
+  let total = 0;
+  for (const k of CHAVES_ABAS) {
+    const ignorar = new Set((DERIVADAS[k] || []).map(normCol));
+    const chave = ABAS[k].chave;
+    const rotulo = (l) => limpa(chave ? valor(l, chave) : '') || [valor(l, 'GROUP') || valor(l, 'Group'), valor(l, 'VIP ou item')].filter(Boolean).join(' · ') || l.id;
+    const porId = (lista) => new Map(lista.map((l) => [l.id, l]));
+    const a = porId(linhasDe(atual, k)), n = porId(linhasDe(nova, k));
+    const novas = [...n.values()].filter((l) => !a.has(l.id)).map(rotulo);
+    const removidas = [...a.values()].filter((l) => !n.has(l.id)).map(rotulo);
+    const alteradas = [];
+    for (const [id, ln] of n) {
+      const la = a.get(id);
+      if (!la) continue;
+      const colunas = new Map();
+      for (const c of [...Object.keys(la.valores || {}), ...Object.keys(ln.valores || {})]) if (!ignorar.has(normCol(c)) && !colunas.has(normCol(c))) colunas.set(normCol(c), c);
+      const campos = [...colunas.values()]
+        .map((c) => ({ coluna: c, antes: limpa(valor(la, c)), depois: limpa(valor(ln, c)) }))
+        .filter((x) => x.antes !== x.depois);
+      if (campos.length) alteradas.push({ rotulo: rotulo(ln), campos });
+    }
+    abas[k] = { novas, removidas, alteradas };
+    total += novas.length + removidas.length + alteradas.length;
+  }
+  return { abas, total };
+}
